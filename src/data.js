@@ -27,35 +27,57 @@ export const ITEMS = {
   coin:        { id:'coin',        name:'金币',   icon:'🪙', stack:99, desc:'通用货币。' },
 };
 
-// 快捷栏默认物品顺序
+// 快捷栏默认物品顺序（null = 空槽；没有该物品的槽位会显示为空白）
 export const HOTBAR = ['wood','stone','fiber','berry','water','meat_cooked','axe','bandage'];
+
+// 制作配方（在物品栏面板的"制作"区使用）
+export const RECIPES = [
+  { id:'r_axe',     name:'斧头', icon:'🪓', need:{wood:3,stone:2}, out:{axe:1},     desc:'砍树效率翻倍' },
+  { id:'r_pickaxe', name:'镐',   icon:'⛏️', need:{wood:2,stone:3}, out:{pickaxe:1}, desc:'采石效率翻倍' },
+  { id:'r_bandage', name:'绷带', icon:'🩹', need:{fiber:2,berry:1}, out:{bandage:1}, desc:'包扎伤口，恢复生命' },
+];
 
 // 任务定义
 export const QUESTS = [
   {
     id:'q_wood', name:'伐木新手', desc:'收集 5 个木头，熟悉这片土地。',
     goal:{type:'item', item:'wood', count:5},
-    reward:{items:{berry:3}}, hint:'找一棵树，靠近后按 E 砍伐。'
+    reward:{items:{berry:3}}, hint:'找一棵树，靠近后【左键长按】砍伐。'
   },
   {
     id:'q_berry', name:'采集者', desc:'采集 3 个浆果充饥。',
     goal:{type:'item', item:'berry', count:3},
-    reward:{items:{water:2}}, hint:'灌木丛里能找到浆果。'
+    reward:{items:{water:2}}, hint:'灌木丛里能找到浆果，靠近后【左键长按】采集。'
   },
   {
     id:'q_elder', name:'拜访村长', desc:'去镇子中央找村长聊聊。',
     goal:{type:'flag', flag:'talked_elder'},
-    reward:{items:{axe:1}}, hint:'村长站在镇子最大的木屋前。'
+    reward:{items:{axe:1}}, hint:'村长站在镇子最大的木屋前，靠近后按 E 对话。'
   },
   {
     id:'q_cook', name:'生火做饭', desc:'在篝火上把生肉烤熟（消耗 1 生肉）。',
     goal:{type:'flag', flag:'cooked_meat'},
-    reward:{items:{bandage:2}}, hint:'靠近篝火按 E 烹饪。生肉可从猎人处获得或打猎。'
+    reward:{items:{bandage:2}}, hint:'生肉可从猎人处获得或打猎；靠近篝火【左键长按】烹饪。'
   },
   {
     id:'q_survive', name:'活下去', desc:'存活到第 2 天早晨。',
     goal:{type:'flag', flag:'survived_day2'},
     reward:{items:{coin:5}}, hint:'按时吃饭喝水，在床边睡觉可休整。'
+  },
+  {
+    id:'q_stone', name:'采石工', desc:'开采 5 块石头。',
+    goal:{type:'item', item:'stone', count:5},
+    reward:{items:{coin:3}}, hint:'找到灰白色的岩石，靠近后【左键长按】开采。'
+  },
+  {
+    id:'q_hunt', name:'猎手入门', desc:'从野兔或鹿身上获得 2 块生肉。',
+    goal:{type:'item', item:'meat_raw', count:2},
+    reward:{items:{bandage:1}}, hint:'靠近野兔/鹿【左键长按】攻击，击杀后按 F 拾取生肉。'
+  },
+  {
+    id:'q_craft', name:'工欲善其事', desc:'制作一件工具（斧头 / 镐 / 绷带）。',
+    goal:{type:'flag', flag:'crafted_any'},
+    reward:{items:{coin:5}}, hint:'按 I 打开物品栏，在下方「制作」区合成。'
   },
 ];
 

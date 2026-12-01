@@ -1,4 +1,6 @@
-import { CONFIG, ITEMS, QUESTS } from './data.js';
+import { CONFIG, ITEMS, QUESTS, HOTBAR, RECIPES } from './data.js';
+
+const SAVE_KEY='greenfield_save_v1';
 
 export class State {
   constructor(){
@@ -11,10 +13,18 @@ export class State {
     this.inv={};                          // id -> count
     this.flags={};
     this.quests=QUESTS.map(q=>({...q, status:'active', progress:0, rewarded:false}));
-    this.selected=null;                   // 选中的快捷栏物品 id
+    this.hotbar=HOTBAR.slice();           // 8 个槽位，存 item id
+    this.selected=null;                   // 当前选中的槽位索引
     this.dead=false;
     this.deathReason='';
     this.nearCampfire=false;
+  }
+
+  // 当前选中的物品 id（没有物品的槽位视为未选中）
+  get selectedItem(){
+    if(this.selected==null) return null;
+    const id=this.hotbar[this.selected];
+    return (id && this.hasItem(id,1))?id:null;
   }
 
   // ----- 时间 -----
@@ -76,6 +86,61 @@ export class State {
     if(u.hp) this.stats.hp=Math.max(0,Math.min(100,this.stats.hp+u.hp));
     return true;
   }
+
+  // 受到伤害（狼咬等），死亡判定由 tick 统一处理
+  damage(n){ this.stats.hp=Math.max(0,this.stats.hp-n); }
+
+  // ----- 制作 -----
+  // 返回值：{ok:bool, msg:string}
+  craft(recipeId){
+    const r=RECIPES.find(x=>x.id===recipeId);
+    if(!r) return {ok:false,msg:'没有这个配方'};
+    for(const [id,n] of Object.entries(r.need)){
+      if(!this.hasItem(id,n)) return {ok:false,msg:`材料不足：需要 ${ITEMS[id].name}×${n}`};
+    }
+    for(const [id,n] of Object.entries(r.need)) this.removeItem(id,n);
+    for(const [id,n] of Object.entries(r.out)) this.addItem(id,n);
+    this.flags.crafted_any=true;
+    return {ok:true,msg:`制作成功：${r.name}`};
+  }
+  canCraft(r){
+    return Object.entries(r.need).every(([id,n])=>this.hasItem(id,n));
+  }
+
+  // ----- 存档 -----
+  save(){
+    try{
+      const data={
+        time:this.time, day:this.day, stats:{...this.stats},
+        inv:{...this.inv}, flags:{...this.flags},
+        hotbar:this.hotbar.slice(), selected:this.selected,
+        quests:this.quests.map(q=>({id:q.id,status:q.status,progress:q.progress,rewarded:q.rewarded})),
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      return true;
+    }catch(e){ return false; }
+  }
+  // 返回 true 表示成功读取
+  load(){
+    try{
+      const raw=localStorage.getItem(SAVE_KEY); if(!raw) return false;
+      const d=JSON.parse(raw); if(!d||!d.stats) return false;
+      this.time=d.time??this.time; this.day=d.day??1;
+      Object.assign(this.stats, d.stats);
+      this.inv=d.inv||{}; this.flags=d.flags||{};
+      if(Array.isArray(d.hotbar)&&d.hotbar.length===8) this.hotbar=d.hotbar.slice();
+      this.selected=(typeof d.selected==='number')?d.selected:null;
+      if(Array.isArray(d.quests)){
+        for(const save of d.quests){
+          const q=this.quests.find(x=>x.id===save.id);
+          if(q){ q.status=save.status; q.progress=save.progress||0; q.rewarded=!!save.rewarded; }
+        }
+      }
+      this.dead=false;
+      return true;
+    }catch(e){ return false; }
+  }
+  clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
 
   // ----- 任务 -----
   updateQuests(){

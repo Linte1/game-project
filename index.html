@@ -80,7 +80,8 @@
         <div><b>鼠标</b> 视角 · <b>V</b> 切换视角(第三/第一/上帝)</div>
         <div><b>左键长按</b> 砍/采/开篝火/睡觉/取水/攻击动物</div>
         <div><b>E</b> 与 NPC 对话 · <b>F</b> 拾取附近 · <b>G</b> 丢弃 1 个</div>
-        <div><b>1-8</b> 选中快捷栏 · <b>I</b> 物品栏 · <b>J</b> 任务 · <b>Esc</b> 暂停</div>
+        <div><b>右键</b> 快捷栏快速使用 · 物品栏内可拖拽物品到快捷栏</div>
+        <div><b>1-8</b> 选中快捷栏 · <b>I</b> 物品栏(含制作) · <b>J</b> 任务 · <b>Esc</b> 暂停</div>
       </div>
       <button id="btn-start">开始游戏</button>
     </div>
@@ -90,7 +91,12 @@
   <div id="panel-layer" class="hidden">
     <div class="panel" id="panel-inventory">
       <div class="panel-head"><span>🎒 物品栏</span><button class="close" data-close>✕</button></div>
-      <div class="panel-body"><div id="inv-grid"></div><div id="inv-detail"></div></div>
+      <div class="panel-body">
+        <div id="inv-grid"></div>
+        <div id="inv-detail"></div>
+        <div class="craft-title">🔨 制作</div>
+        <div id="craft-list"></div>
+      </div>
     </div>
     <div class="panel" id="panel-quest">
       <div class="panel-head"><span>📋 任务日志</span><button class="close" data-close>✕</button></div>

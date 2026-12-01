@@ -1,4 +1,4 @@
-import { CONFIG, ITEMS, HOTBAR } from './data.js';
+import { CONFIG, ITEMS, HOTBAR, RECIPES } from './data.js';
 
 const $=id=>document.getElementById(id);
 
@@ -7,15 +7,44 @@ export class UI {
     this.state=state;this.world=world;this.player=player;
     this.mini=$('minimap').getContext('2d');
     this.toastTimer=0;
+    this.sfx=null;          // 由 main.js 注入音效模块
+    this._hotSig='';
     this.bindHotbar();
     this.bindPanels();
   }
 
   bindHotbar(){
-    // hotbar 点击：选中该格（再次点击会取消，见 selectHot）
-    $('hotbar').addEventListener('click',e=>{
+    const hb=$('hotbar');
+    // 左键：选中该格
+    hb.addEventListener('click',e=>{
       const slot=e.target.closest('.hot-slot'); if(!slot) return;
       this.selectHot(parseInt(slot.dataset.i));
+    });
+    // 右键：直接使用该格物品
+    hb.addEventListener('contextmenu',e=>{
+      const slot=e.target.closest('.hot-slot'); if(!slot) return;
+      e.preventDefault();
+      this.useSlot(parseInt(slot.dataset.i));
+    });
+    // 拖拽：从快捷栏拖出（用于调换位置）
+    hb.addEventListener('dragstart',e=>{
+      const slot=e.target.closest('.hot-slot'); if(!slot) return;
+      const i=parseInt(slot.dataset.i);
+      const id=this.state.hotbar[i];
+      if(!id || this.state.count(id)<=0){ e.preventDefault(); return; }
+      e.dataTransfer.setData('text/plain','hot:'+i);
+      e.dataTransfer.effectAllowed='move';
+    });
+    hb.addEventListener('dragover',e=>{
+      if(e.target.closest('.hot-slot')){ e.preventDefault(); e.dataTransfer.dropEffect='move'; }
+    });
+    hb.addEventListener('drop',e=>{
+      const slot=e.target.closest('.hot-slot'); if(!slot) return;
+      e.preventDefault();
+      const to=parseInt(slot.dataset.i);
+      const data=e.dataTransfer.getData('text/plain');
+      if(data.startsWith('hot:')) this.swapHot(parseInt(data.slice(4)),to);
+      else if(data.startsWith('item:')) this.assignHot(to,data.slice(5));
     });
   }
   // 注意：btn-resume 和 [data-close] 的"关闭面板 + 恢复 paused + 重锁 pointer"
@@ -74,21 +103,68 @@ export class UI {
 
   renderHotbar(){
     const hb=$('hotbar');
+    const list=this.state.hotbar||HOTBAR;
+    // 内容签名：避免每帧重建 DOM
+    let sig='';
+    for(let i=0;i<8;i++){ const id=list[i]; sig+= (id?`${id}:${this.state.count(id)}`:'')+'|'; }
+    sig+='#'+this.state.selected;
+    if(sig===this._hotSig) return;
+    this._hotSig=sig;
     let html='';
-    HOTBAR.forEach((id,i)=>{
-      const def=ITEMS[id]; const cnt=this.state.count(id);
-      const active=this.state.selected===id?'active':'';
-      html+=`<div class="hot-slot ${active}" data-i="${i}"><span class="num">${i+1}</span><span class="ico">${def.icon}</span><span class="cnt">${cnt>0?cnt:''}</span></div>`;
-    });
+    for(let i=0;i<8;i++){
+      const id=list[i];
+      const def=id?ITEMS[id]:null;
+      const cnt=id?this.state.count(id):0;
+      const has=def&&cnt>0;                       // 没拥有的物品 → 空槽留白
+      const active=(this.state.selected===i&&has)?'active':'';
+      if(has){
+        html+=`<div class="hot-slot has ${active}" data-i="${i}" data-id="${id}" draggable="true"><span class="num">${i+1}</span><span class="ico">${def.icon}</span><span class="cnt">${cnt}</span></div>`;
+      } else {
+        html+=`<div class="hot-slot empty ${active}" data-i="${i}"><span class="num">${i+1}</span></div>`;
+      }
+    }
     hb.innerHTML=html;
   }
   selectHot(i){
-    const id=HOTBAR[i]; if(!id){ this.state.selected=null; this.renderHotbar(); return; }
-    // 同格再次点击 → 取消选中并提示
-    if(this.state.selected===id){ this.state.selected=null; this.renderHotbar(); this.toast('取消选中',''); return; }
-    this.state.selected=id; this.renderHotbar();
+    const id=this.state.hotbar[i];
+    if(!id || this.state.count(id)<=0){ this.state.selected=null; this.renderHotbar(); return; }
+    // 同格再次选中 → 取消
+    if(this.state.selected===i){ this.state.selected=null; this.renderHotbar(); this.toast('取消选中',''); return; }
+    this.state.selected=i; this.renderHotbar();
     const def=ITEMS[id]; const cnt=this.state.count(id);
-    this.toast(`选中：${def.icon} ${def.name}${cnt?`（×${cnt}）`:''}`,'');
+    this.toast(`选中：${def.icon} ${def.name}（×${cnt}）`,'');
+    if(this.sfx) this.sfx.ui();
+  }
+  // 右键快捷栏：直接使用
+  useSlot(i){
+    const id=this.state.hotbar[i];
+    if(!id || this.state.count(id)<=0){ this.toast('这个槽位是空的',''); return; }
+    const def=ITEMS[id];
+    if(!def.use){ this.toast(`${def.name} 不能直接使用`,''); return; }
+    if(this.state.useItem(id)){
+      this.toast(`使用了 ${def.name}`,'good');
+      if(this.sfx) this.sfx.eat();
+      this.renderHotbar();
+    }
+  }
+  swapHot(a,b){
+    if(a===b) return;
+    const h=this.state.hotbar;
+    const t=h[a]; h[a]=h[b]; h[b]=t;
+    if(this.state.selected===a) this.state.selected=b;
+    else if(this.state.selected===b) this.state.selected=a;
+    this.renderHotbar();
+    this.toast('已调换快捷栏位置','');
+    if(this.sfx) this.sfx.ui();
+  }
+  assignHot(slot,id){
+    const h=this.state.hotbar;
+    const exist=h.indexOf(id);
+    if(exist>=0&&exist!==slot) h[exist]=null;   // 同一物品不重复占两个槽
+    h[slot]=id;
+    this.renderHotbar();
+    this.toast(`已将 ${ITEMS[id].name} 放入快捷栏 ${slot+1}`,'good');
+    if(this.sfx) this.sfx.ui();
   }
 
   drawMinimap(){
@@ -173,6 +249,9 @@ export class UI {
     this.closePanels();
     $('panel-layer').classList.remove('hidden');
     $('panel-inventory').style.display='block';
+    // 让下方快捷栏浮在面板遮罩之上，便于拖拽替换
+    $('hotbar').classList.add('panel-mode');
+    this._hotSig=''; this.renderHotbar();
     this.renderInventory();
   }
   openQuests(){
@@ -189,6 +268,8 @@ export class UI {
   closePanels(){
     $('panel-layer').classList.add('hidden');
     document.querySelectorAll('.panel').forEach(p=>p.style.display='none');
+    $('hotbar').classList.remove('panel-mode');
+    this._hotSig='';
   }
   isPanelOpen(){ return !$('panel-layer').classList.contains('hidden'); }
 
@@ -198,12 +279,42 @@ export class UI {
     for(let i=0;i<18;i++){
       const id=ids[i];
       if(id){ const def=ITEMS[id]; const cnt=this.state.count(id);
-        html+=`<div class="inv-slot has" data-id="${id}"><span class="ico">${def.icon}</span><span class="cnt">${cnt}</span></div>`;
+        html+=`<div class="inv-slot has" data-id="${id}" draggable="true" title="拖到下方快捷栏可替换"><span class="ico">${def.icon}</span><span class="cnt">${cnt}</span></div>`;
       } else { html+=`<div class="inv-slot"></div>`; }
     }
     grid.innerHTML=html;
-    grid.querySelectorAll('.inv-slot.has').forEach(s=>s.addEventListener('click',()=>this.showItemDetail(s.dataset.id)));
-    $('inv-detail').innerHTML=`<span style="color:var(--mute)">点击物品查看详情</span>`;
+    grid.querySelectorAll('.inv-slot.has').forEach(s=>{
+      s.addEventListener('click',()=>this.showItemDetail(s.dataset.id));
+      s.addEventListener('dragstart',e=>{
+        e.dataTransfer.setData('text/plain','item:'+s.dataset.id);
+        e.dataTransfer.effectAllowed='copy';
+      });
+    });
+    $('inv-detail').innerHTML=`<span style="color:var(--mute)">点击物品查看详情 · 把物品拖到下方快捷栏可替换</span>`;
+    this.renderCrafting();
+  }
+  renderCrafting(){
+    const box=$('craft-list'); if(!box) return;
+    let html='';
+    for(const r of RECIPES){
+      const can=this.state.canCraft(r);
+      const needs=Object.entries(r.need).map(([id,n])=>{
+        const has=this.state.count(id);
+        return `<span class="need ${has>=n?'ok':'no'}">${ITEMS[id].icon}${ITEMS[id].name} ${has}/${n}</span>`;
+      }).join('');
+      html+=`<div class="craft-row">
+        <div class="craft-info"><b>${r.icon} ${r.name}</b><small>${r.desc}</small></div>
+        <div class="craft-need">${needs}</div>
+        <button class="craft-btn" data-r="${r.id}" ${can?'':'disabled'}>制作</button>
+      </div>`;
+    }
+    box.innerHTML=html;
+    box.querySelectorAll('.craft-btn').forEach(b=>b.addEventListener('click',()=>{
+      const res=this.state.craft(b.dataset.r);
+      this.toast(res.msg, res.ok?'good':'bad');
+      if(res.ok){ if(this.sfx) this.sfx.craft(); this._hotSig=''; this.renderInventory(); }
+      else if(this.sfx) this.sfx.ui();
+    }));
   }
   showItemDetail(id){
     const def=ITEMS[id]; if(!def) return;
@@ -211,7 +322,11 @@ export class UI {
     if(def.use) useBtn=`<br/><button id="btn-use">使用 / 食用</button>`;
     $('inv-detail').innerHTML=`<b>${def.icon} ${def.name}</b> × ${this.state.count(id)}<br/><span style="color:var(--dim)">${def.desc}</span>${useBtn}`;
     const b=$('btn-use'); if(b) b.addEventListener('click',()=>{
-      if(this.state.useItem(id)){ this.toast(`使用了 ${def.name}`,'good'); this.renderInventory(); this.showItemDetail(id); }
+      if(this.state.useItem(id)){
+        this.toast(`使用了 ${def.name}`,'good');
+        if(this.sfx) this.sfx.eat();
+        this._hotSig=''; this.renderInventory(); this.showItemDetail(id);
+      }
     });
   }
   renderQuests(){

@@ -6,6 +6,30 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 
 function hash2(x,z,s){let n=Math.sin(x*127.1+z*311.7+s)*43758.5453;return n-Math.floor(n);}
 
+// ---- 共享材质（复用可显著减少 drawcall 与显存占用）----
+const MAT = {
+  trunk:  new THREE.MeshStandardMaterial({color:0x6b4423,roughness:1}),
+  leaf:   new THREE.MeshStandardMaterial({color:0x2f7d32,roughness:1}),
+  bush:   new THREE.MeshStandardMaterial({color:0x3a8a3a,roughness:1}),
+  berry:  new THREE.MeshStandardMaterial({color:0xe23b5f,emissive:0x551122}),
+  rock:   new THREE.MeshStandardMaterial({color:0x8a8a8a,roughness:1}),
+  wood:   new THREE.MeshStandardMaterial({color:0x8b5a2b,roughness:1}),
+  woodDk: new THREE.MeshStandardMaterial({color:0x6b4423,roughness:1}),
+  door:   new THREE.MeshStandardMaterial({color:0x4a2c18,roughness:1}),
+  lock:   new THREE.MeshStandardMaterial({color:0xd4a017,metalness:0.8,roughness:0.3}),
+  window: new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0x3a2c10,emissiveIntensity:0.4}),
+  roof:   new THREE.MeshStandardMaterial({color:0x7a3b2e,roughness:1}),
+  stone:  new THREE.MeshStandardMaterial({color:0x666666,roughness:1}),
+  log:    new THREE.MeshStandardMaterial({color:0x5a3a1c,roughness:1}),
+  bedM:   new THREE.MeshStandardMaterial({color:0xd96b6b,roughness:1}),
+  pillow: new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:1}),
+  skin:   new THREE.MeshStandardMaterial({color:0xe8b98a,roughness:1}),
+  pole:   new THREE.MeshStandardMaterial({color:0x333333,roughness:1}),
+};
+// 房屋按颜色缓存材质
+const _houseMats={};
+function houseMat(color){ return _houseMats[color]||(_houseMats[color]=new THREE.MeshStandardMaterial({color,roughness:1})); }
+
 export class World {
   constructor(scene){
     this.scene=scene;
@@ -27,11 +51,52 @@ export class World {
     this.buildLamps();
     this.spawnAnimals();
     this.spawnFlowers();
+    this.spawnButterflies();
   }
 
   buildSky(){
     this.scene.fog=new THREE.Fog(0x9ec5e8, 60, 260);
     this.scene.background=new THREE.Color(0x9ec5e8);
+
+    // ---- 云层 ----
+    this.clouds=[];
+    const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:0.72});
+    for(let i=0;i<9;i++){
+      const g=new THREE.Group();
+      const n=2+Math.floor(Math.random()*3);
+      for(let j=0;j<n;j++){
+        const b=new THREE.Mesh(new THREE.SphereGeometry(6+Math.random()*5,8,8),cloudMat);
+        b.position.set((Math.random()-.5)*22,(Math.random()-.5)*3,(Math.random()-.5)*10);
+        b.scale.y=0.5;
+        g.add(b);
+      }
+      g.position.set((Math.random()-.5)*360, 78+Math.random()*18, (Math.random()-.5)*360);
+      this.scene.add(g);
+      this.clouds.push({mesh:g, speed:1.2+Math.random()*1.8});
+    }
+
+    // ---- 星空（夜间淡入）----
+    const starGeo=new THREE.BufferGeometry();
+    const N=700, arr=new Float32Array(N*3);
+    for(let i=0;i<N;i++){
+      const th=Math.random()*Math.PI*2, ph=Math.random()*Math.PI*0.48;
+      const r=420;
+      arr[i*3]=Math.cos(th)*Math.cos(ph)*r;
+      arr[i*3+1]=Math.sin(ph)*r+20;
+      arr[i*3+2]=Math.sin(th)*Math.cos(ph)*r;
+    }
+    starGeo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+    this.starMat=new THREE.PointsMaterial({color:0xffffff,size:2.4,sizeAttenuation:false,transparent:true,opacity:0,fog:false});
+    this.stars=new THREE.Points(starGeo,this.starMat);
+    this.scene.add(this.stars);
+
+    // ---- 月亮 ----
+    this.moon=new THREE.Mesh(
+      new THREE.CircleGeometry(9,24),
+      new THREE.MeshBasicMaterial({color:0xfff8e1,transparent:true,opacity:0,fog:false})
+    );
+    this.moon.position.set(120,140,-180);
+    this.scene.add(this.moon);
   }
 
   buildLights(){
@@ -115,12 +180,11 @@ export class World {
     const h=3+Math.random()*2.5;
     const trunk=new THREE.Mesh(
       new THREE.CylinderGeometry(0.28,0.4,h,7),
-      new THREE.MeshStandardMaterial({color:0x6b4423,roughness:1})
+      MAT.trunk
     );
     trunk.position.y=h/2;trunk.castShadow=true;g.add(trunk);
-    const leafMat=new THREE.MeshStandardMaterial({color:0x2f7d32,roughness:1});
-    const c1=new THREE.Mesh(new THREE.ConeGeometry(2.2,3,8),leafMat);c1.position.y=h+0.6;c1.castShadow=true;g.add(c1);
-    const c2=new THREE.Mesh(new THREE.ConeGeometry(1.7,2.4,8),leafMat);c2.position.y=h+2.0;c2.castShadow=true;g.add(c2);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(2.2,3,8),MAT.leaf);c1.position.y=h+0.6;c1.castShadow=true;g.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(1.7,2.4,8),MAT.leaf);c2.position.y=h+2.0;c2.castShadow=true;g.add(c2);
     g.position.set(x,0,z);
     const s=0.8+Math.random()*0.6;g.scale.setScalar(s);
     this.scene.add(g);
@@ -131,16 +195,14 @@ export class World {
 
   makeBush(x,z){
     const g=new THREE.Group();
-    const m=new THREE.MeshStandardMaterial({color:0x3a8a3a,roughness:1});
     for(let i=0;i<3;i++){
-      const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.7,0),m);
+      const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.7,0),MAT.bush);
       b.position.set((Math.random()-.5)*1.2,0.5+Math.random()*.3,(Math.random()-.5)*1.2);
       b.castShadow=true;g.add(b);
     }
     // 浆果点缀
-    const berryMat=new THREE.MeshStandardMaterial({color:0xe23b5f,emissive:0x551122});
     for(let i=0;i<5;i++){
-      const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,6,6),berryMat);
+      const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,6,6),MAT.berry);
       b.position.set((Math.random()-.5)*1.4,0.6+Math.random()*.5,(Math.random()-.5)*1.4);
       g.add(b);
     }
@@ -152,7 +214,7 @@ export class World {
   makeRock(x,z){
     const g=new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.9+Math.random()*0.8,0),
-      new THREE.MeshStandardMaterial({color:0x8a8a8a,roughness:1})
+      MAT.rock
     );
     g.position.set(x,0.5,z);
     g.rotation.set(Math.random(),Math.random(),Math.random());
@@ -167,22 +229,28 @@ export class World {
     const g=new THREE.Group();
     const wall=new THREE.Mesh(
       new THREE.BoxGeometry(w,h,d),
-      new THREE.MeshStandardMaterial({color,roughness:1})
+      houseMat(color)
     );
     wall.position.y=h/2;wall.castShadow=true;wall.receiveShadow=true;g.add(wall);
     // 屋顶
     const roofH=2.2;
     const roof=new THREE.Mesh(
       new THREE.ConeGeometry(Math.max(w,d)*0.78, roofH, 4),
-      new THREE.MeshStandardMaterial({color:0x7a3b2e,roughness:1})
+      MAT.roof
     );
     roof.position.y=h+roofH/2;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
     // 门
-    const door=new THREE.Mesh(new THREE.BoxGeometry(1.2,2.2,0.2),new THREE.MeshStandardMaterial({color:0x4a2c18}));
+    const door=new THREE.Mesh(new THREE.BoxGeometry(1.2,2.2,0.2),MAT.door);
     door.position.set(0,1.1,d/2+0.05);g.add(door);
     // 窗
-    const winMat=new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0x3a2c10,emissiveIntensity:.4});
-    const win1=new THREE.Mesh(new THREE.BoxGeometry(1,1,0.15),winMat);win1.position.set(w/2+0.05,h/2,0);g.add(win1);
+    const win1=new THREE.Mesh(new THREE.BoxGeometry(1,1,0.15),MAT.window);win1.position.set(w/2+0.05,h/2,0);g.add(win1);
+    // 门廊台阶 + 窗台 + 烟囱（细节增强）
+    const step=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.25,0.6),MAT.wood);
+    step.position.set(0,0.12,d/2+0.4);step.castShadow=true;g.add(step);
+    const sill=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.12,0.35),MAT.wood);
+    sill.position.set(w/2+0.1,h/2-0.55,0);g.add(sill);
+    const chimney=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.4,0.7),MAT.stone);
+    chimney.position.set(w*0.25,h+roofH*0.7,-d*0.2);chimney.castShadow=true;g.add(chimney);
     g.position.set(x,0,z);g.rotation.y=rotY;
     this.scene.add(g);
     this.solidMeshes.push(g);
@@ -230,12 +298,12 @@ export class World {
     const g=new THREE.Group();
     const body=new THREE.Mesh(
       new THREE.CapsuleGeometry(0.4,0.9,4,8),
-      new THREE.MeshStandardMaterial({color:def.color,roughness:1})
+      houseMat(def.color)
     );
     body.position.y=1.1;body.castShadow=true;g.add(body);
     const head=new THREE.Mesh(
       new THREE.SphereGeometry(0.35,16,16),
-      new THREE.MeshStandardMaterial({color:0xe8b98a,roughness:1})
+      MAT.skin
     );
     head.position.y=2.0;head.castShadow=true;g.add(head);
     // 名牌
@@ -246,12 +314,11 @@ export class World {
     const g=new THREE.Group();
     const stoneRing=new THREE.Mesh(
       new THREE.TorusGeometry(0.9,0.18,6,16),
-      new THREE.MeshStandardMaterial({color:0x666,roughness:1})
+      MAT.stone
     );
     stoneRing.rotation.x=Math.PI/2;stoneRing.position.y=0.1;g.add(stoneRing);
-    const logMat=new THREE.MeshStandardMaterial({color:0x5a3a1c});
     for(let i=0;i<4;i++){
-      const log=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,1.2,6),logMat);
+      const log=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,1.2,6),MAT.log);
       log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/4;log.position.y=0.25;log.castShadow=true;g.add(log);
     }
     // 火焰
@@ -270,11 +337,11 @@ export class World {
 
   makeChest(x,z){
     const g=new THREE.Group();
-    const base=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.8,0.8),new THREE.MeshStandardMaterial({color:0x8b5a2b}));
+    const base=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.8,0.8),MAT.wood);
     base.position.y=0.4;base.castShadow=true;g.add(base);
-    const lid=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.3,0.8),new THREE.MeshStandardMaterial({color:0x6b4423}));
+    const lid=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.3,0.8),MAT.woodDk);
     lid.position.y=0.95;g.add(lid);
-    const lock=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.1),new THREE.MeshStandardMaterial({color:0xd4a017,metalness:.8,roughness:.3}));
+    const lock=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.1),MAT.lock);
     lock.position.set(0,0.8,0.45);g.add(lock);
     g.position.set(x,0,z);
     this.scene.add(g);
@@ -283,11 +350,11 @@ export class World {
 
   makeBed(x,z){
     const g=new THREE.Group();
-    const frame=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.3,2.2),new THREE.MeshStandardMaterial({color:0x6b4423}));
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.3,2.2),MAT.woodDk);
     frame.position.y=0.25;frame.castShadow=true;g.add(frame);
-    const mattress=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.3,2.1),new THREE.MeshStandardMaterial({color:0xd96b6b}));
+    const mattress=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.3,2.1),MAT.bedM);
     mattress.position.y=0.55;g.add(mattress);
-    const pillow=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.2,0.5),new THREE.MeshStandardMaterial({color:0xf5f5f5}));
+    const pillow=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.2,0.5),MAT.pillow);
     pillow.position.set(0,0.75,-0.7);g.add(pillow);
     g.position.set(x,0,z);
     this.scene.add(g);
@@ -330,16 +397,18 @@ export class World {
   }
 
   buildLamps(){
+    // 灯泡共享材质（emissiveIntensity 会被统一设置）
+    const bulbMat=new THREE.MeshStandardMaterial({color:0xffd27a,emissive:0xffaa33,emissiveIntensity:0});
     const pts=[[-14,-14],[14,-14],[-14,14],[14,14],[0,-22],[-22,0],[22,0]];
     for(const [x,z] of pts){
       const pole=new THREE.Mesh(
         new THREE.CylinderGeometry(0.08,0.1,4,6),
-        new THREE.MeshStandardMaterial({color:0x333})
+        MAT.pole
       );
       pole.position.set(x,2,z);pole.castShadow=true;this.scene.add(pole);
       const bulb=new THREE.Mesh(
         new THREE.SphereGeometry(0.22,10,10),
-        new THREE.MeshStandardMaterial({color:0xffd27a,emissive:0xffaa33,emissiveIntensity:0})
+        bulbMat
       );
       bulb.position.set(x,4.1,z);this.scene.add(bulb);
       const light=new THREE.PointLight(0xffc266,0,16,2);light.position.set(x,4.1,z);
@@ -363,6 +432,18 @@ export class World {
       this.scene.add(a.mesh);
       this.animals.push(a); placed++;
     }
+    // 狼：夜间威胁，白天在远处游荡
+    let pw=0,tw=0;
+    while(pw<3 && tw<600){
+      tw++;
+      const x=(rng()*2-1)*(W-40), z=(rng()*2-1)*(W-40);
+      if(Math.abs(x)<60 && Math.abs(z)<60) continue;
+      const dx=x-this.lake.x,dz=z-this.lake.z;
+      if(dx*dx+dz*dz<(this.lake.r+12)**2) continue;
+      const a=this.makeAnimal('wolf', x, z);
+      this.scene.add(a.mesh);
+      this.animals.push(a); pw++;
+    }
   }
 
   makeAnimal(kind, x, z){
@@ -380,6 +461,28 @@ export class World {
         ear.position.set(ox,0.95,-0.5);ear.rotation.x=0.15;ear.castShadow=true;g.add(ear);
       }
       hp=2; speed=7; color=0xd4c4a0; label='野兔';
+    } else if(kind==='wolf'){
+      // 狼：灰黑色，夜间主动追击玩家
+      const fur=new THREE.MeshStandardMaterial({color:0x4a4a52,roughness:1});
+      const furDk=new THREE.MeshStandardMaterial({color:0x33333a,roughness:1});
+      const body=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.55,1.5),fur);
+      body.position.y=0.75;body.castShadow=true;g.add(body);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.42,0.5),fur);
+      head.position.set(0,0.95,-0.9);head.castShadow=true;g.add(head);
+      const snout=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.2,0.3),furDk);
+      snout.position.set(0,0.88,-1.2);g.add(snout);
+      for(const ox of [-0.14,0.14]){
+        const ear=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),furDk);
+        ear.position.set(ox,1.2,-0.85);g.add(ear);
+      }
+      const tail=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.6,5),furDk);
+      tail.position.set(0,0.85,0.9);tail.rotation.x=-Math.PI/3;g.add(tail);
+      const legGeoW=new THREE.CylinderGeometry(0.08,0.08,0.6,6);
+      for(const [lx,lz] of [[-0.2,-0.5],[0.2,-0.5],[-0.2,0.5],[0.2,0.5]]){
+        const leg=new THREE.Mesh(legGeoW,furDk);
+        leg.position.set(lx,0.3,lz);leg.castShadow=true;g.add(leg);
+      }
+      hp=4; speed=8.5; color=0x4a4a52; label='野狼';
     } else {
       // 鹿：身体+头+脖子+四条腿+角
       const body=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,1.8),new THREE.MeshStandardMaterial({color:0x8b5a3c}));
@@ -505,6 +608,27 @@ export class World {
     this.scene.add(grassMesh);
   }
 
+  // 蝴蝶：在野外缓慢绕圈飞舞（纯视觉装饰）
+  spawnButterflies(){
+    const W=CONFIG.worldSize;
+    const geo=new THREE.PlaneGeometry(0.22,0.18);
+    const cols=[0xffd166,0xef476f,0x06d6a0,0x118ab2,0xf78c6b];
+    this.butterflies=[];
+    for(let i=0;i<14;i++){
+      const mat=new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide,transparent:true,opacity:0.95});
+      const m=new THREE.Mesh(geo,mat);
+      const x=(Math.random()*2-1)*(W*0.6), z=(Math.random()*2-1)*(W*0.6);
+      m.position.set(x,1+Math.random()*1.2,z);
+      this.scene.add(m);
+      this.butterflies.push({
+        mesh:m, base:m.position.clone(),
+        phase:Math.random()*Math.PI*2,
+        r:2+Math.random()*3,
+        sp:0.5+Math.random()*0.8,
+      });
+    }
+  }
+
   // t in [0,1)，dt=帧长，playerPos=玩家位置
   update(timeOfDay, playerPos, dt=0.016){
     this.timeOfDay=timeOfDay;
@@ -541,13 +665,29 @@ export class World {
 
     // ---- 动物 AI ----
     const now=performance.now();
+    const isNight = day < 0.14;
     for(const a of this.animals){
       if(a.dead) continue;
       const dx=a.pos.x-playerPos.x, dz=a.pos.z-playerPos.z;
       const dist=Math.hypot(dx,dz);
       let vx=0, vz=0;
       const scaredUntil = a.fleeUntil || 0;
-      if(dist<10 || now<scaredUntil){
+      const isWolf = a.kind==='wolf';
+      if(isWolf && isNight && dist<48){
+        // 夜间狼群主动追击
+        const len=dist<0.1?1:dist;
+        if(dist>2.0){
+          vx = -(dx/len)*a.speed;
+          vz = -(dz/len)*a.speed;
+        } else {
+          // 贴身撕咬
+          a.cooldown = (a.cooldown||0) - dt;
+          if(a.cooldown<=0){
+            a.cooldown = 1.4;
+            if(this.onPlayerDamage) this.onPlayerDamage(6+Math.random()*4);
+          }
+        }
+      } else if(dist<10 || now<scaredUntil){
         // 跑开（避开玩家 + 抖动）
         const len=(dist<0.1?1:dist);
         vx = -(dx/len)*a.speed;
@@ -588,7 +728,7 @@ export class World {
       // 更新 mesh
       a.mesh.position.copy(a.pos);
       if(Math.abs(a.vel.x)+Math.abs(a.vel.z)>0.2){
-        a.mesh.rotation.y = Math.atan2(a.vel.x, a.vel.z);
+        a.mesh.rotation.y = Math.atan2(-a.vel.x, -a.vel.z);
       }
       // 跑步小动画：整体上下颠
       a.mesh.position.y = Math.abs(Math.sin(now*0.015))*0.08;
@@ -600,6 +740,32 @@ export class World {
       if(now-d.born > 5*60*1000){ this.removeDrop(d); continue; } // 5分钟后消失
       // 上下浮动
       d.mesh.position.y = 0.3 + Math.sin(now*0.004 + i)*0.12;
+    }
+
+    // ---- 云层飘动 ----
+    if(this.clouds){
+      const px=playerPos?.x||0;
+      for(const c of this.clouds){
+        c.mesh.position.x += c.speed*dt;
+        if(c.mesh.position.x > px+220) c.mesh.position.x = px-220;
+      }
+    }
+    // ---- 星空 / 月亮淡入淡出 ----
+    const nightF = Math.max(0, Math.min(1, (0.18-day)/0.18));
+    if(this.starMat) this.starMat.opacity = nightF*0.9;
+    if(this.moon && this.moon.material) this.moon.material.opacity = nightF;
+
+    // ---- 蝴蝶飞舞 ----
+    if(this.butterflies){
+      for(const b of this.butterflies){
+        b.phase += dt*b.sp;
+        const p=b.base;
+        b.mesh.position.x = p.x + Math.cos(b.phase)*b.r;
+        b.mesh.position.z = p.z + Math.sin(b.phase*0.8)*b.r;
+        b.mesh.position.y = p.y + Math.sin(b.phase*2.2)*0.4;
+        b.mesh.rotation.y = -b.phase;
+        b.mesh.rotation.z = Math.sin(b.phase*6)*0.5; // 扇翅
+      }
     }
   }
 

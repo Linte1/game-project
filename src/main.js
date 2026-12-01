@@ -4,6 +4,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { State } from './state.js';
 import { UI } from './ui.js';
+import { SFX } from './audio.js';
 
 const canvas=document.getElementById('game');
 const renderer=new THREE.WebGLRenderer({canvas, antialias:true});
@@ -23,6 +24,12 @@ const world=new World(scene);
 const player=new Player(scene,camera,world);
 const state=new State();
 const ui=new UI(state,world,player);
+const sfx=new SFX();
+ui.sfx=sfx;
+// 狼咬玩家：由 world.update 回调，只扣血（死亡判定仍在 state.tick）
+world.onPlayerDamage=(n)=>{ state.damage(n); };
+// 简单受伤音效：本帧生命掉超过 1 点就响一次
+let _lastHp=100;
 
 // ---- 输入 ----
 const keys={};
@@ -55,20 +62,23 @@ function doInteractLongPress(it){
 }
 
 // 动物攻击
+const ANIMAL_NAME={rabbit:'野兔',deer:'鹿',wolf:'野狼'};
 function hitAnimalNow(it){
   const a = it.data.animal; if(!a) return;
   world.hitAnimal(a, 1, player.pos);
   // 击退 + 朝向动物（让 mesh 朝玩家）
   const dx=a.pos.x-player.pos.x, dz=a.pos.z-player.pos.z;
   a.mesh.rotation.y = Math.atan2(dx, dz);
-  ui.toast(a.kind==='rabbit'?'打中了野兔':'打中了鹿','good');
-  if(a.hp<=0){ ui.toast('动物被击杀！','good'); }
+  sfx.hit();
+  ui.toast(`打中了${ANIMAL_NAME[a.kind]||'动物'}`,'good');
+  if(a.hp<=0){ ui.toast(`${ANIMAL_NAME[a.kind]||'动物'}被击杀！`,'good'); sfx.quest(); }
 }
 // 拾取单个掉落物
 function pickupNow(it){
   const d=it.data.drop; if(!d) return;
   state.addItem(d.itemId, d.count);
   ui.toast(`拾取 ${ITEMS[d.itemId].name} ×${d.count}`,'good');
+  sfx.pickup();
   world.removeDrop(d);
 }
 
@@ -148,11 +158,12 @@ window.addEventListener('keydown',e=>{
     const got=world.pickupAll(player.pos, 3.0);
     if(Object.keys(got).length===0){ ui.toast('附近没有可拾取的东西',''); return; }
     for(const [id,n] of Object.entries(got)){ state.addItem(id,n); ui.toast(`拾取 ${ITEMS[id].name} ×${n}`,'good'); }
+    sfx.pickup();
     return;
   }
   // G：丢弃 1 个选中的物品（没选中就丢物品栏里数量最多的）
   if(e.code==='KeyG'){
-    let id=state.selected;
+    let id=state.selectedItem;
     if(!id){
       let max=0;
       for(const [k,v] of Object.entries(state.inv||{})) if(v>max){max=v;id=k;}
@@ -163,6 +174,7 @@ window.addEventListener('keydown',e=>{
     // 从玩家位置稍微朝前丢一点（yaw 方向 +0.5）
     const dx=Math.sin(player.yaw)*0.5, dz=Math.cos(player.yaw)*0.5;
     world.addDrop(new THREE.Vector3(player.pos.x+dx, 0, player.pos.z+dz), id, actual);
+    sfx.drop();
     ui.toast(`丢弃 ${ITEMS[id].name} ×${actual}`,'');
     return;
   }
@@ -255,6 +267,7 @@ function chopTree(it){
   state.addItem('wood',wood);
   state.stats.stamina=Math.max(0,state.stats.stamina-(hasAxe?5:9));
   it.data.hp--;
+  sfx.chop();
   ui.toast(`获得 木头 ×${wood}${hasAxe?'（斧头加成）':''}`,'good');
   if(it.data.hp<=0){
     ui.toast('砍倒了一棵树','good');
@@ -270,6 +283,7 @@ function gatherBush(it){
   it.label='已采光的浆果丛';
   // 隐藏浆果
   it.mesh.children.forEach(c=>{ if(c.material && c.material.color && c.material.color.getHex()===0xe23b5f) c.visible=false; });
+  sfx.gather();
   ui.toast(`获得 浆果 ×${it.data.yield||3}`,'good');
   setTimeout(()=>{ if(it.mesh.parent){ it.data.gathered=false; it.label='采集浆果'; it.mesh.children.forEach(c=>{ if(c.material&&c.material.color&&c.material.color.getHex()===0xe23b5f)c.visible=true; }); } }, 50000);
 }
@@ -279,6 +293,7 @@ function mineRock(it){
   state.addItem('stone',stone);
   state.stats.stamina=Math.max(0,state.stats.stamina-(hasPick?5:9));
   it.data.hp--;
+  sfx.mine();
   ui.toast(`获得 石头 ×${stone}`,'good');
   if(it.data.hp<=0){ ui.toast('敲碎了一块石头','good'); removeInteractable(it); nearestInteract=null; }
 }
@@ -286,11 +301,13 @@ function openChest(it){
   if(it.data.opened){ ui.toast('箱子是空的'); return; }
   it.data.opened=true; it.label='空箱子';
   for(const [id,n] of Object.entries(it.data.loot)){ state.addItem(id,n); ui.toast(`获得 ${ITEMS[id].name} ×${n}`,'gold'); }
+  sfx.pickup();
 }
 function cook(it){
   if(!state.hasItem('meat_raw',1)){ ui.toast('需要生肉才能烹饪','bad'); return; }
   state.removeItem('meat_raw',1); state.addItem('meat_cooked',1);
   state.flags.cooked_meat=true;
+  sfx.pickup();
   ui.toast('烤肉完成！获得 烤肉 ×1','good');
 }
 function sleep(it){
@@ -299,11 +316,13 @@ function sleep(it){
   // 推进到次日早晨
   if(state.time>0.4){ state.day++; state.time=0.25; if(state.day>=2) state.flags.survived_day2=true; }
   else { state.time=0.25; }
+  sfx.sleep();
   ui.toast('美美睡了一觉，生命与体力恢复','good');
 }
 function drink(it){
   state.stats.thirst=Math.min(100,state.stats.thirst+35);
   state.addItem('water',1);
+  sfx.eat();
   ui.toast('喝了口水，还装了一瓶','good');
 }
 
@@ -342,12 +361,21 @@ function choose(ch){
 // ---- 开始/重开 ----
 function startGame(){
   started=true; paused=false;
+  sfx.init();  // 必须在用户手势里初始化音频
   document.getElementById('start-screen').classList.add('hidden');
   ui.showHUD();
   tryLock();
-  ui.toast('你在绿野小镇醒来……先去找村长聊聊吧','gold');
+  // 尝试读取上次进度
+  if(state.load()){
+    ui.toast(`欢迎回来，第 ${state.day} 天继续生存`,'gold');
+  } else {
+    ui.toast('你在绿野小镇醒来……先去找村长聊聊吧','gold');
+  }
+  _lastHp=state.stats.hp;
+  ui._hotSig=''; ui.renderHotbar();
 }
 function respawn(){
+  state.clearSave();      // 重新开始时清掉旧存档
   state.reset();
   player.pos.set(0,0,8); player.vel.set(0,0,0); player.yaw=Math.PI;
   ui.hideDeath(); ui.hideDialogue(); ui.closePanels();
@@ -366,8 +394,12 @@ document.getElementById('btn-help').addEventListener('click',()=>{
 document.getElementById('btn-resume').addEventListener('click',closePanelAndResume);
 document.querySelectorAll('#panel-layer [data-close]').forEach(b=>b.addEventListener('click',closePanelAndResume));
 
+// 关闭页面前保存进度
+window.addEventListener('beforeunload',()=>{ if(started && !state.dead) state.save(); });
+
 // ---- 主循环 ----
 const clock=new THREE.Clock();
+let _lastDone=0, _lastSave=0;
 function loop(){
   requestAnimationFrame(loop);
   let dt=Math.min(clock.getDelta(),0.05);
@@ -379,9 +411,16 @@ function loop(){
     if(state.stats.stamina<=0) input.sprint=false;
     player.update(dt, input);
     input.dx=0; input.dy=0;
+    // 脚步声
+    if(player.moving) sfx.step();
 
     // 昼夜
     world.update(state.time, player.pos, dt);
+    // 环境音（夜间更响）
+    {
+      const dayLight=Math.max(0,Math.sin(state.time*Math.PI*2-Math.PI/2));
+      sfx.setAmbient(Math.max(0,Math.min(1,(0.18-dayLight)/0.18)));
+    }
 
     // 交互检测
     nearestInteract=findNearestInteract();
@@ -418,8 +457,18 @@ function loop(){
       ui.hideHUD(); ui.showDeath(reason);
     });
 
-    // 受伤闪烁
+    // 受伤闪烁 + 受伤音效
+    if(_lastHp - state.stats.hp > 1) sfx.hurt();
+    _lastHp=state.stats.hp;
     if(state.stats.hp<30){ if(Math.random()<0.02) ui.flashDamage(); }
+
+    // 任务完成提示音
+    const doneN=state.quests.filter(q=>q.status==='done').length;
+    if(doneN>_lastDone){ if(doneN>0) sfx.quest(); }
+    _lastDone=doneN;
+
+    // 每 10 秒自动存档
+    if(performance.now()-_lastSave>10000){ _lastSave=performance.now(); state.save(); }
 
     ui.update(dt);
   } else if(started && !state.dead){

@@ -77,6 +77,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070d;color:var(--te
 .hot-slot .ico{font-size:22px}.hot-slot .num{position:absolute;top:2px;left:4px;font-size:10px;color:var(--mute)}
 .hot-slot .cnt{position:absolute;bottom:2px;right:4px;font-size:11px;color:var(--text);font-weight:600}
 .hot-slot.active{border-color:var(--accent);box-shadow:0 0 10px rgba(56,189,248,.5)}
+.hot-slot.empty{background:rgba(255,255,255,.015);border-style:dashed;border-color:rgba(148,163,184,.18);cursor:default}
+.hot-slot.has{cursor:grab}
+.hot-slot.has:active{cursor:grabbing}
+.hot-slot.drop-hint{border-color:var(--gold);box-shadow:0 0 10px rgba(251,191,36,.5)}
+/* 打开物品栏时，快捷栏浮到面板之上以便拖拽 */
+#hotbar.panel-mode{z-index:46}
+#hotbar.panel-mode .hot-slot{border-color:rgba(251,191,36,.35)}
 
 /* 开始界面 */
 #start-screen{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
@@ -113,6 +120,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070d;color:var(--te
 #inv-detail{min-height:60px;border-top:1px solid var(--border);padding-top:10px;font-size:13px;color:var(--dim)}
 #inv-detail b{color:var(--text)}
 #inv-detail button{margin-top:8px;background:var(--accent);color:#04121a;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600}
+.inv-slot.has{cursor:grab}
+.inv-slot.has:active{cursor:grabbing}
+/* 制作区 */
+.craft-title{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-weight:700;color:var(--gold)}
+#craft-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.craft-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.03);
+  border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.craft-info{flex:0 0 130px;display:flex;flex-direction:column}
+.craft-info b{color:var(--text);font-size:13px}
+.craft-info small{color:var(--mute);font-size:11px;margin-top:2px}
+.craft-need{flex:1;display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
+.craft-need .need.ok{color:var(--stam)}
+.craft-need .need.no{color:var(--hp);opacity:.8}
+.craft-btn{background:var(--accent);color:#04121a;border:none;padding:6px 16px;border-radius:6px;
+  cursor:pointer;font-weight:700;font-size:13px}
+.craft-btn:disabled{background:rgba(148,163,184,.2);color:var(--mute);cursor:not-allowed}
 .q-item{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:rgba(255,255,255,.03)}
 .q-item.done{opacity:.55}
 .q-item .qn{font-weight:600;color:var(--text)}.q-item .qd{font-size:12.5px;color:var(--dim);margin:4px 0}
