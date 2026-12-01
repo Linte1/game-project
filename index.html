@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>荒野求生 · Open World Survival</title>
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <!-- 3D 画布 -->
+  <canvas id="game"></canvas>
+
+  <!-- 准星 -->
+  <div id="crosshair" class="hidden">
+    <div class="ch-dot"></div>
+    <div class="ch-line ch-t"></div>
+    <div class="ch-line ch-b"></div>
+    <div class="ch-line ch-l"></div>
+    <div class="ch-line ch-r"></div>
+  </div>
+
+  <!-- 左下角：生存状态条 -->
+  <div id="hud-stats" class="hidden">
+    <div class="bar-row"><span class="b-label b-hp">❤ 生命</span><div class="bar"><div id="bar-hp" class="bar-fill hp"></div></div><span id="val-hp" class="b-val">100</span></div>
+    <div class="bar-row"><span class="b-label b-hunger">🍖 饥饿</span><div class="bar"><div id="bar-hunger" class="bar-fill hunger"></div></div><span id="val-hunger" class="b-val">100</span></div>
+    <div class="bar-row"><span class="b-label b-thirst">💧 口渴</span><div class="bar"><div id="bar-thirst" class="bar-fill thirst"></div></div><span id="val-thirst" class="b-val">100</span></div>
+    <div class="bar-row"><span class="b-label b-stam">⚡ 体力</span><div class="bar"><div id="bar-stam" class="bar-fill stam"></div></div><span id="val-stam" class="b-val">100</span></div>
+  </div>
+
+  <!-- 左上角：时间/天气/位置 -->
+  <div id="hud-top" class="hidden">
+    <div class="top-row"><span id="icon-time">☀</span><span id="txt-time">第 1 天 · 08:00</span></div>
+    <div class="top-row dim"><span id="txt-pos">📍 营地</span></div>
+  </div>
+
+  <!-- 右上角：小地图 -->
+  <div id="minimap-wrap" class="hidden">
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div id="minimap-label">地图</div>
+  </div>
+
+  <!-- 中下：交互提示 -->
+  <div id="interact-prompt" class="hidden">
+    <span class="key">E</span><span id="interact-text">交互</span>
+  </div>
+
+  <!-- 中下偏上：通知消息 -->
+  <div id="toasts"></div>
+
+  <!-- 右侧：当前任务追踪 -->
+  <div id="quest-tracker" class="hidden">
+    <div class="qt-title">📋 当前任务</div>
+    <div id="quest-tracker-body"></div>
+    <div class="qt-hint">按 J 打开任务日志 · 任务可做可不做</div>
+  </div>
+
+  <!-- 物品栏（快捷） -->
+  <div id="hotbar" class="hidden"></div>
+
+  <!-- 开始界面 -->
+  <div id="start-screen">
+    <div class="ss-card">
+      <h1>荒野求生</h1>
+      <p class="ss-sub">Open World Survival · 开放世界生存</p>
+      <div class="ss-desc">
+        你醒来在一片陌生的土地上。<br/>
+        目标只有一个——<b>活下去</b>。<br/>
+        砍树、采集、进食、休息；世界里散布着<b>可做可不做</b>的任务，随你探索。
+      </div>
+      <div class="ss-controls">
+        <div><b>WASD</b> 移动 · <b>Shift</b> 奔跑 · <b>空格</b> 跳跃</div>
+        <div><b>鼠标</b> 视角 · <b>V</b> 切换视角(第三/第一/上帝)</div>
+        <div><b>E</b> 交互 · <b>F</b> 拾取 · <b>I</b> 物品栏 · <b>J</b> 任务</div>
+        <div><b>Esc</b> 暂停/释放鼠标</div>
+      </div>
+      <button id="btn-start">开始游戏</button>
+    </div>
+  </div>
+
+  <!-- 暂停/物品栏/任务 通用面板层 -->
+  <div id="panel-layer" class="hidden">
+    <div class="panel" id="panel-inventory">
+      <div class="panel-head"><span>🎒 物品栏</span><button class="close" data-close>✕</button></div>
+      <div class="panel-body"><div id="inv-grid"></div><div id="inv-detail"></div></div>
+    </div>
+    <div class="panel" id="panel-quest">
+      <div class="panel-head"><span>📋 任务日志</span><button class="close" data-close>✕</button></div>
+      <div class="panel-body"><div id="quest-list"></div></div>
+    </div>
+    <div class="panel" id="panel-pause">
+      <div class="panel-head"><span>⏸ 暂停</span></div>
+      <div class="panel-body center">
+        <button id="btn-resume">继续游戏</button>
+        <button id="btn-help">操作说明</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 对话框 -->
+  <div id="dialogue" class="hidden">
+    <div class="dlg-box">
+      <div class="dlg-name" id="dlg-name">NPC</div>
+      <div class="dlg-text" id="dlg-text"></div>
+      <div class="dlg-choices" id="dlg-choices"></div>
+    </div>
+  </div>
+
+  <!-- 受伤/死亡 红色遮罩 -->
+  <div id="damage-vignette"></div>
+  <div id="death-screen" class="hidden">
+    <h1>你死了</h1>
+    <p id="death-reason">生存失败……</p>
+    <button id="btn-respawn">重新开始</button>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
