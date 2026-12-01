@@ -60,6 +60,13 @@ export class State {
   hasItem(id,n=1){ return (this.inv[id]||0)>=n; }
   count(id){ return this.inv[id]||0; }
 
+  // 丢弃：返回实际丢弃数量（方便 world 生成掉落物）
+  drop(id,n=1){
+    if(!this.hasItem(id,n)) return 0;
+    if(!this.removeItem(id,n)) return 0;
+    return n;
+  }
+
   useItem(id){
     const def=ITEMS[id]; if(!def||!def.use) return false;
     if(!this.removeItem(id,1)) return false;

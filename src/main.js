@@ -29,6 +29,49 @@ const keys={};
 const input={f:false,b:false,l:false,r:false,jump:false,sprint:false,dx:0,dy:0};
 let started=false, paused=false, pointerLocked=false;
 
+// 左键长按状态
+let leftPressing=false, leftDownSince=0, longPressTriggered=false;
+
+// 左键按住 → 触发 "LMB 长按" 交互（砍树/开采/采丛/开篝火/睡觉/取水/拾取掉落/攻击动物）
+// 阈值：350ms
+const LONG_PRESS_MS = 350;
+// 能被长按触发的类型（npc 除外，NPC 走 E 对话；dropped 也可长按拾取）
+function isLongPressable(type){
+  return ['tree','bush','rock','chest','campfire','bed','drink','animal','dropped'].includes(type);
+}
+// 对应长按执行的动作
+function doInteractLongPress(it){
+  switch(it.type){
+    case 'tree': return chopTree(it);
+    case 'bush': return gatherBush(it);
+    case 'rock': return mineRock(it);
+    case 'chest': return openChest(it);
+    case 'campfire': return cook(it);
+    case 'bed': return sleep(it);
+    case 'drink': return drink(it);
+    case 'animal': return hitAnimalNow(it);
+    case 'dropped': return pickupNow(it);
+  }
+}
+
+// 动物攻击
+function hitAnimalNow(it){
+  const a = it.data.animal; if(!a) return;
+  world.hitAnimal(a, 1, player.pos);
+  // 击退 + 朝向动物（让 mesh 朝玩家）
+  const dx=a.pos.x-player.pos.x, dz=a.pos.z-player.pos.z;
+  a.mesh.rotation.y = Math.atan2(dx, dz);
+  ui.toast(a.kind==='rabbit'?'打中了野兔':'打中了鹿','good');
+  if(a.hp<=0){ ui.toast('动物被击杀！','good'); }
+}
+// 拾取单个掉落物
+function pickupNow(it){
+  const d=it.data.drop; if(!d) return;
+  state.addItem(d.itemId, d.count);
+  ui.toast(`拾取 ${ITEMS[d.itemId].name} ×${d.count}`,'good');
+  world.removeDrop(d);
+}
+
 // ========== 状态门控 ==========
 // 唯一 source of truth：游戏逻辑只在下面条件全满足时推进
 function canPlay(){
@@ -92,7 +135,37 @@ window.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyI'){ enterPanel('inv'); return; }
   if(e.code==='KeyJ'){ enterPanel('quest'); return; }
-  if(e.code==='KeyE'){ doInteract(); }
+  // E 键：只处理 NPC 对话 / 动物攻击（其他交互走左键长按）
+  if(e.code==='KeyE'){
+    const it=nearestInteract; if(!it) return;
+    if(it.type==='npc') startDialogue(it.data.npc);
+    else if(it.type==='animal') hitAnimalNow(it);
+    else ui.toast('这个要用 左键长按 交互','');
+    return;
+  }
+  // F：拾取附近所有掉落物
+  if(e.code==='KeyF'){
+    const got=world.pickupAll(player.pos, 3.0);
+    if(Object.keys(got).length===0){ ui.toast('附近没有可拾取的东西',''); return; }
+    for(const [id,n] of Object.entries(got)){ state.addItem(id,n); ui.toast(`拾取 ${ITEMS[id].name} ×${n}`,'good'); }
+    return;
+  }
+  // G：丢弃 1 个选中的物品（没选中就丢物品栏里数量最多的）
+  if(e.code==='KeyG'){
+    let id=state.selected;
+    if(!id){
+      let max=0;
+      for(const [k,v] of Object.entries(state.inv||{})) if(v>max){max=v;id=k;}
+      if(!id){ ui.toast('你没有东西可丢',''); return; }
+    }
+    const actual = state.drop(id, 1);
+    if(actual<=0){ ui.toast('没有这个东西了',''); return; }
+    // 从玩家位置稍微朝前丢一点（yaw 方向 +0.5）
+    const dx=Math.sin(player.yaw)*0.5, dz=Math.cos(player.yaw)*0.5;
+    world.addDrop(new THREE.Vector3(player.pos.x+dx, 0, player.pos.z+dz), id, actual);
+    ui.toast(`丢弃 ${ITEMS[id].name} ×${actual}`,'');
+    return;
+  }
   // 数字键只做"选中"，不再"自动使用" —— 避免切快捷栏时误吃
   if(e.code>='Digit1'&&e.code<='Digit8'){
     ui.selectHot(parseInt(e.code.slice(5))-1);
@@ -100,9 +173,22 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 
+// ========== 鼠标：左键长按触发交互 ==========
+canvas.addEventListener('mousedown',e=>{
+  if(!started||state.dead) return;
+  if(ui.isPanelOpen()||ui.isDialogueOpen()) return;
+  if(e.button!==0) return; // 只看左键
+  leftPressing=true; leftDownSince=performance.now(); longPressTriggered=false;
+});
+window.addEventListener('mouseup',e=>{
+  if(e.button!==0) return;
+  leftPressing=false;
+});
+// click 事件在 mouseup 之后触发；如果已经长按触发过交互 → 跳过，避免和 pointer lock 抢焦点
 canvas.addEventListener('click',()=>{
   if(!started||state.dead) return;
   if(ui.isPanelOpen()||ui.isDialogueOpen()) return;
+  if(longPressTriggered){ longPressTriggered=false; return; }
   tryLock();
 });
 
@@ -274,7 +360,7 @@ function respawn(){
 document.getElementById('btn-start').addEventListener('click',startGame);
 document.getElementById('btn-respawn').addEventListener('click',respawn);
 document.getElementById('btn-help').addEventListener('click',()=>{
-  ['WASD 移动 · Shift 奔跑 · 空格 跳跃','鼠标 视角 · V 切换视角','E 交互 · I 物品栏 · J 任务 · 1-8 快捷栏','Esc 暂停'].forEach((t,i)=>setTimeout(()=>ui.toast(t),i*600));
+  ['WASD 移动 · Shift 奔跑 · 空格 跳跃','鼠标 视角 · V 切换视角','左键长按 交互（砍/采/开/睡/取水/攻击动物）','E 与 NPC 对话 · F 拾取 · G 丢弃','I 物品栏 · J 任务 · 1-8 快捷栏 · Esc 暂停'].forEach((t,i)=>setTimeout(()=>ui.toast(t),i*650));
 });
 // pause 面板的"继续游戏"和所有 [data-close] 按钮：必须同步清 paused + 恢复 pointer lock
 document.getElementById('btn-resume').addEventListener('click',closePanelAndResume);
@@ -295,11 +381,26 @@ function loop(){
     input.dx=0; input.dy=0;
 
     // 昼夜
-    world.update(state.time, player.pos);
+    world.update(state.time, player.pos, dt);
 
     // 交互检测
     nearestInteract=findNearestInteract();
-    ui.setInteract(nearestInteract?nearestInteract.label:null);
+    // 按类型给交互提示卡显示不同按键
+    let khint='E';
+    if(nearestInteract){
+      if(nearestInteract.type==='npc') khint='E';
+      else if(nearestInteract.type==='dropped') khint='F';
+      else if(isLongPressable(nearestInteract.type)) khint='LMB';
+    }
+    ui.setInteract(nearestInteract?nearestInteract.label:null, khint);
+
+    // 左键长按触发（只触发一次；mouseup 后清除）
+    if(leftPressing && !longPressTriggered && nearestInteract && isLongPressable(nearestInteract.type)){
+      if(performance.now()-leftDownSince >= LONG_PRESS_MS){
+        longPressTriggered=true;
+        doInteractLongPress(nearestInteract);
+      }
+    }
 
     // 靠近篝火判定
     let nearFire=false;
@@ -323,7 +424,7 @@ function loop(){
     ui.update(dt);
   } else if(started && !state.dead){
     // 暂停/对话时也渲染当前帧（但死亡后停止 world.update，避免没必要的消耗）
-    world.update(state.time, player.pos);
+    world.update(state.time, player.pos, dt);
   }
   renderer.render(scene,camera);
 }

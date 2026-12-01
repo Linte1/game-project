@@ -83,9 +83,12 @@ export class UI {
     hb.innerHTML=html;
   }
   selectHot(i){
-    const id=HOTBAR[i]; if(!id) return;
-    this.state.selected = (this.state.selected===id)?null:id;
-    this.renderHotbar();
+    const id=HOTBAR[i]; if(!id){ this.state.selected=null; this.renderHotbar(); return; }
+    // 同格再次点击 → 取消选中并提示
+    if(this.state.selected===id){ this.state.selected=null; this.renderHotbar(); this.toast('取消选中',''); return; }
+    this.state.selected=id; this.renderHotbar();
+    const def=ITEMS[id]; const cnt=this.state.count(id);
+    this.toast(`选中：${def.icon} ${def.name}${cnt?`（×${cnt}）`:''}`,'');
   }
 
   drawMinimap(){
@@ -121,6 +124,17 @@ export class UI {
       const mp=toMap(n.pos.x,n.pos.z);
       ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(mp.x,mp.y,2.5,0,Math.PI*2);ctx.fill();
     }
+    // 动物
+    for(const a of this.world.animals){
+      if(a.hp<=0) continue;
+      const mp=toMap(a.pos.x,a.pos.z);
+      ctx.fillStyle='#c97d5b';ctx.fillRect(mp.x-1.5,mp.y-1.5,3,3);
+    }
+    // 掉落物
+    for(const d of this.world.dropped){
+      const mp=toMap(d.pos.x,d.pos.z);
+      ctx.fillStyle='#4ade80';ctx.beginPath();ctx.arc(mp.x,mp.y,1.8,0,Math.PI*2);ctx.fill();
+    }
     // 玩家
     const pp=toMap(this.player.pos.x,this.player.pos.z);
     ctx.save();ctx.translate(pp.x,pp.y);ctx.rotate(-this.player.yaw);
@@ -141,9 +155,16 @@ export class UI {
   }
 
   // ---- 交互提示 ----
-  setInteract(label){
-    if(!label){ $('interact-prompt').classList.add('hidden'); return; }
-    $('interact-prompt').classList.remove('hidden');
+  // keyHint: 'E' / 'F' / 'LMB' / 'none' — LMB 显示成鼠标图标样式
+  setInteract(label, keyHint='E'){
+    const box=$('interact-prompt');
+    if(!label){ box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    // 按键样式：LMB 画成鼠标按钮
+    const keyEl=box.querySelector('.key');
+    if(keyHint==='LMB'){ keyEl.textContent='☘'; keyEl.title='左键长按'; keyEl.style.fontSize='16px'; }
+    else if(keyHint==='F'){ keyEl.textContent='F'; keyEl.title='拾取'; keyEl.style.fontSize='14px'; }
+    else { keyEl.textContent=keyHint; keyEl.title=''; keyEl.style.fontSize='14px'; }
     $('interact-text').textContent=label;
   }
 

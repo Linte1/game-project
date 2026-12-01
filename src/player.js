@@ -25,8 +25,8 @@ export class Player {
   buildMesh(){
     const g=new THREE.Group();
     const skin=new THREE.MeshStandardMaterial({color:0xe8b98a,roughness:1});
-    const shirt=new THREE.MeshStandardMaterial({color:0x3b82f6,roughness:1});
-    const pants=new THREE.MeshStandardMaterial({color:0x334155,roughness:1});
+    const shirt=new THREE.MeshStandardMaterial({color:0x2563eb,roughness:1});
+    const pants=new THREE.MeshStandardMaterial({color:0x1f2937,roughness:1});
     // 身体
     const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.35,0.7,4,8),shirt);
     body.position.y=1.15;body.castShadow=true;g.add(body);this.body=body;
@@ -41,6 +41,15 @@ export class Player {
     const legGeo=new THREE.CapsuleGeometry(0.15,0.55,3,6);
     this.legL=new THREE.Mesh(legGeo,pants);this.legL.position.set(-0.18,0.55,0);this.legL.castShadow=true;g.add(this.legL);
     this.legR=new THREE.Mesh(legGeo,pants);this.legR.position.set(0.18,0.55,0);this.legR.castShadow=true;g.add(this.legR);
+    // 帽子：红帽顶 + 帽檐
+    const hatMat=new THREE.MeshStandardMaterial({color:0xdc2626,roughness:.9});
+    const hatTop=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,12),hatMat);
+    hatTop.position.y=2.35;hatTop.scale.y=0.85;hatTop.castShadow=true;g.add(hatTop);
+    const hatRim=new THREE.Mesh(new THREE.TorusGeometry(0.36,0.045,6,16),hatMat);
+    hatRim.rotation.x=Math.PI/2;hatRim.position.y=2.22;hatRim.castShadow=true;g.add(hatRim);
+    // 背包（身体背后的小箱子）
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.55,0.32),new THREE.MeshStandardMaterial({color:0x7a5230,roughness:1}));
+    pack.position.set(0,1.15,-0.5);pack.castShadow=true;g.add(pack);
     g.position.copy(this.pos);
     this.group=g;
   }

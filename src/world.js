@@ -12,6 +12,8 @@ export class World {
     this.colliders=[];       // {minX,maxX,minZ,maxZ}
     this.interactables=[];   // {mesh,type,label,pos,data}
     this.npcs=[];            // {def,mesh,pos}
+    this.animals=[];         // {mesh,pos,vel,hp,type,kind,cooldown}
+    this.dropped=[];         // {mesh,itemId,count,pos,born}
     this.lamps=[];           // night lights
     this.fireMeshes=[];      // flames for flicker
     this.solidMeshes=[];     // 用于相机遮挡检测
@@ -23,6 +25,8 @@ export class World {
     this.buildTown();
     this.buildNature();
     this.buildLamps();
+    this.spawnAnimals();
+    this.spawnFlowers();
   }
 
   buildSky(){
@@ -344,8 +348,165 @@ export class World {
     }
   }
 
-  // t in [0,1)，0=午夜0点，0.25=日出6点，0.5=正午12点，0.75=日落18点
-  update(timeOfDay, playerPos){
+  // ========== 动物系统 ==========
+  spawnAnimals(){
+    const W=CONFIG.worldSize; const rng=mulberry32(55);
+    let placed=0,tries=0;
+    while(placed<8 && tries<1000){
+      tries++;
+      const x=(rng()*2-1)*(W-30); const z=(rng()*2-1)*(W-30);
+      if(Math.abs(x)<40 && Math.abs(z)<40) continue; // 远离镇子
+      const dx=x-this.lake.x,dz=z-this.lake.z;
+      if(dx*dx+dz*dz<(this.lake.r+12)**2) continue;
+      const kind = rng()<0.55 ? 'rabbit' : 'deer';
+      const a=this.makeAnimal(kind, x, z);
+      this.scene.add(a.mesh);
+      this.animals.push(a); placed++;
+    }
+  }
+
+  makeAnimal(kind, x, z){
+    const g=new THREE.Group();
+    let hp, speed, color, label;
+    if(kind==='rabbit'){
+      // 兔：身体+头+两只长耳朵+尾巴
+      const body=new THREE.Mesh(new THREE.SphereGeometry(0.45,10,10),new THREE.MeshStandardMaterial({color:0xd4c4a0}));
+      body.position.y=0.4;body.scale.set(1,0.85,1.2);body.castShadow=true;g.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,10),new THREE.MeshStandardMaterial({color:0xd4c4a0}));
+      head.position.set(0,0.6,-0.55);head.castShadow=true;g.add(head);
+      const earGeo=new THREE.CylinderGeometry(0.05,0.05,0.35,6);
+      for(const ox of [-0.12,0.12]){
+        const ear=new THREE.Mesh(earGeo, new THREE.MeshStandardMaterial({color:0xb8a880}));
+        ear.position.set(ox,0.95,-0.5);ear.rotation.x=0.15;ear.castShadow=true;g.add(ear);
+      }
+      hp=2; speed=7; color=0xd4c4a0; label='野兔';
+    } else {
+      // 鹿：身体+头+脖子+四条腿+角
+      const body=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,1.8),new THREE.MeshStandardMaterial({color:0x8b5a3c}));
+      body.position.y=0.8;body.castShadow=true;g.add(body);
+      const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,0.9,8),new THREE.MeshStandardMaterial({color:0x8b5a3c}));
+      neck.position.set(0,1.45,-0.9);neck.rotation.x=0.35;neck.castShadow=true;g.add(neck);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.35,0.55),new THREE.MeshStandardMaterial({color:0x8b5a3c}));
+      head.position.set(0,1.85,-1.3);head.castShadow=true;g.add(head);
+      const legGeo=new THREE.CylinderGeometry(0.1,0.1,0.85,6);
+      for(const [lx,lz] of [[-0.35,-0.6],[0.35,-0.6],[-0.35,0.6],[0.35,0.6]]){
+        const leg=new THREE.Mesh(legGeo,new THREE.MeshStandardMaterial({color:0x6b4423}));
+        leg.position.set(lx,0.42,lz);leg.castShadow=true;g.add(leg);
+      }
+      hp=4; speed=9; color=0x8b5a3c; label='鹿';
+    }
+    g.position.set(x,0,z);
+    // 也作为可交互物（类型 animal），让 main.js 识别
+    this.interactables.push({mesh:g,type:'animal',label:`攻击 ${label}`,pos:new THREE.Vector3(x,0,z),data:{animal:null}});
+    const a={mesh:g, pos:new THREE.Vector3(x,0,z), vel:new THREE.Vector3(), hp, speed, kind, cooldown:0};
+    // 在 interactables.data 里反查引用
+    const entry=this.interactables[this.interactables.length-1];
+    entry.data.animal=a;
+    return a;
+  }
+
+  // 掉落物系统
+  addDrop(pos, itemId, count=1){
+    const bob=new THREE.Mesh(
+      new THREE.SphereGeometry(0.28,10,10),
+      new THREE.MeshStandardMaterial({color:0xfff2d6,emissive:0x665522,emissiveIntensity:0.6,roughness:0.5})
+    );
+    bob.position.copy(pos); bob.position.y=0.3;
+    bob.castShadow=true; bob.receiveShadow=true;
+    this.scene.add(bob);
+    const d={mesh:bob, itemId, count, pos:bob.position, born:performance.now()};
+    this.dropped.push(d);
+    this.interactables.push({mesh:bob, type:'dropped', label:'拾取', pos:bob.position, data:{drop:d}});
+  }
+  removeDrop(d){
+    const i=this.dropped.indexOf(d); if(i>=0) this.dropped.splice(i,1);
+    if(d.mesh.parent) d.mesh.parent.remove(d.mesh);
+    const j=this.interactables.findIndex(x=>x.type==='dropped' && x.data.drop===d);
+    if(j>=0) this.interactables.splice(j,1);
+  }
+  // 找到玩家附近最近的可拾取掉落物（radius）
+  nearestDrop(playerPos, radius=2.5){
+    let best=null,bestD=radius*radius;
+    for(const d of this.dropped){
+      const dx=d.pos.x-playerPos.x, dz=d.pos.z-playerPos.z;
+      const dd=dx*dx+dz*dz;
+      if(dd<bestD){bestD=dd;best=d;}
+    }
+    return best;
+  }
+  // 所有范围内的掉落物都拾取（返回 {id:n, ...}）
+  pickupAll(playerPos, radius=2.8){
+    const got={};
+    let any=true; let safety=20;
+    while(any && safety--){
+      any=false;
+      const d=this.nearestDrop(playerPos,radius);
+      if(d){ got[d.itemId]=(got[d.itemId]||0)+d.count; this.removeDrop(d); any=true; }
+    }
+    return got;
+  }
+  // 动物受伤（playerPos 用于击退）
+  hitAnimal(a, dmg, fromPos){
+    a.hp -= dmg;
+    // 击退：朝远离 fromPos 方向加速
+    const dx=a.pos.x-fromPos.x, dz=a.pos.z-fromPos.z;
+    const len=Math.hypot(dx,dz)||1;
+    a.vel.x += (dx/len)*3; a.vel.z += (dz/len)*3;
+    // 让动物受惊 → 加速逃开（下次 tick 里会自然衰减 + 朝远离玩家方向跑）
+    a.fleeUntil = performance.now() + 3000;
+    if(a.hp<=0){
+      this.killAnimal(a);
+    }
+  }
+  killAnimal(a){
+    const i=this.animals.indexOf(a); if(i>=0) this.animals.splice(i,1);
+    if(a.mesh.parent) a.mesh.parent.remove(a.mesh);
+    // 从 interactables 也移除
+    const j=this.interactables.findIndex(x=>x.type==='animal' && x.data.animal===a);
+    if(j>=0) this.interactables.splice(j,1);
+    // 掉落生肉
+    const meatN = a.kind==='rabbit'?1:2;
+    this.addDrop(a.pos, 'meat_raw', meatN);
+  }
+
+  // 野花/草丛 InstancedMesh（装饰，无交互）
+  spawnFlowers(){
+    const W=CONFIG.worldSize; const rng=mulberry32(99);
+    const flowerColors=[0xf0a3e0,0xfbbf24,0x60a5fa,0xf87171,0xa78bfa];
+    const fGeo=new THREE.ConeGeometry(0.12,0.28,5);
+    const gGeo=new THREE.ConeGeometry(0.08,0.22,4);
+    const flowerMat=new THREE.MeshStandardMaterial({color:0xf0a3e0,roughness:1});
+    const grassMat=new THREE.MeshStandardMaterial({color:0x4a7f30,roughness:1});
+    const flowerMesh=new THREE.InstancedMesh(fGeo, flowerMat, 220);
+    const grassMesh=new THREE.InstancedMesh(gGeo, grassMat, 320);
+    flowerMesh.castShadow=false; grassMesh.castShadow=false;
+    const dummy=new THREE.Object3D();
+    const palette=flowerColors;
+    for(let i=0;i<220;i++){
+      const x=(rng()*2-1)*(W-20), z=(rng()*2-1)*(W-20);
+      if(Math.abs(x)<25 && Math.abs(z)<25) continue;
+      const dx=x-this.lake.x, dz=z-this.lake.z;
+      if(dx*dx+dz*dz<(this.lake.r+6)**2) continue;
+      dummy.position.set(x,0.14,z); dummy.rotation.y=rng()*Math.PI*2;
+      const s=0.8+rng()*0.7; dummy.scale.setScalar(s);
+      dummy.updateMatrix(); flowerMesh.setMatrixAt(i, dummy.matrix);
+      flowerMesh.setColorAt(i, new THREE.Color(palette[Math.floor(rng()*palette.length)]));
+    }
+    flowerMesh.instanceMatrix.needsUpdate=true;
+    if(flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate=true;
+    this.scene.add(flowerMesh);
+    for(let i=0;i<320;i++){
+      const x=(rng()*2-1)*(W-10), z=(rng()*2-1)*(W-10);
+      dummy.position.set(x,0.11,z); dummy.rotation.y=rng()*Math.PI*2;
+      const s=0.7+rng()*0.8; dummy.scale.setScalar(s);
+      dummy.updateMatrix(); grassMesh.setMatrixAt(i, dummy.matrix);
+    }
+    grassMesh.instanceMatrix.needsUpdate=true;
+    this.scene.add(grassMesh);
+  }
+
+  // t in [0,1)，dt=帧长，playerPos=玩家位置
+  update(timeOfDay, playerPos, dt=0.016){
     this.timeOfDay=timeOfDay;
     const ang=timeOfDay*Math.PI*2 - Math.PI/2; // 0时太阳在下方
     const sunX=Math.cos(ang)*120, sunY=Math.sin(ang)*120;
@@ -376,6 +537,69 @@ export class World {
     for(const f of this.fireMeshes){
       const s=0.8+Math.sin(performance.now()*0.012+f.position.x)*0.2;
       f.scale.set(s, 1+Math.random()*0.15, s);
+    }
+
+    // ---- 动物 AI ----
+    const now=performance.now();
+    for(const a of this.animals){
+      if(a.dead) continue;
+      const dx=a.pos.x-playerPos.x, dz=a.pos.z-playerPos.z;
+      const dist=Math.hypot(dx,dz);
+      let vx=0, vz=0;
+      const scaredUntil = a.fleeUntil || 0;
+      if(dist<10 || now<scaredUntil){
+        // 跑开（避开玩家 + 抖动）
+        const len=(dist<0.1?1:dist);
+        vx = -(dx/len)*a.speed;
+        vz = -(dz/len)*a.speed;
+        // 随机抖动
+        vx += (Math.random()-.5)*2; vz += (Math.random()-.5)*2;
+      } else {
+        // 漫步：cooldown 完了换方向
+        a.cooldown -= dt;
+        if(a.cooldown<=0){
+          a.cooldown = 1.5 + Math.random()*2.5;
+          const ang2 = Math.random()*Math.PI*2;
+          a.wanderDir = {x: Math.cos(ang2), z: Math.sin(ang2)};
+        }
+        vx = a.wanderDir.x * a.speed*0.35;
+        vz = a.wanderDir.z * a.speed*0.35;
+      }
+      // 速度衰减 + 限制（让击退后有自然减速）
+      a.vel.x = a.vel.x*0.82 + vx*dt*3;
+      a.vel.z = a.vel.z*0.82 + vz*dt*3;
+      const sp = Math.hypot(a.vel.x,a.vel.z);
+      const maxSp = a.speed * (now<scaredUntil?1.4:1);
+      if(sp>maxSp){ a.vel.x = a.vel.x/sp*maxSp; a.vel.z = a.vel.z/sp*maxSp; }
+      a.pos.x += a.vel.x*dt;
+      a.pos.z += a.vel.z*dt;
+      // 边界约束（worldSize）
+      const W=CONFIG.worldSize-5;
+      a.pos.x=Math.max(-W,Math.min(W,a.pos.x));
+      a.pos.z=Math.max(-W,Math.min(W,a.pos.z));
+      // 避开湖
+      const ldx=a.pos.x-this.lake.x,ldz=a.pos.z-this.lake.z;
+      const ld2=ldx*ldx+ldz*ldz;
+      if(ld2<(this.lake.r+1.5)**2){
+        const len=Math.sqrt(ld2)||1;
+        a.pos.x=this.lake.x+ldx/len*(this.lake.r+1.6);
+        a.pos.z=this.lake.z+ldz/len*(this.lake.r+1.6);
+      }
+      // 更新 mesh
+      a.mesh.position.copy(a.pos);
+      if(Math.abs(a.vel.x)+Math.abs(a.vel.z)>0.2){
+        a.mesh.rotation.y = Math.atan2(a.vel.x, a.vel.z);
+      }
+      // 跑步小动画：整体上下颠
+      a.mesh.position.y = Math.abs(Math.sin(now*0.015))*0.08;
+    }
+
+    // ---- 掉落物浮动/过期 ----
+    for(let i=this.dropped.length-1;i>=0;i--){
+      const d=this.dropped[i];
+      if(now-d.born > 5*60*1000){ this.removeDrop(d); continue; } // 5分钟后消失
+      // 上下浮动
+      d.mesh.position.y = 0.3 + Math.sin(now*0.004 + i)*0.12;
     }
   }
 
