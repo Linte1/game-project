@@ -29,20 +29,74 @@ const keys={};
 const input={f:false,b:false,l:false,r:false,jump:false,sprint:false,dx:0,dy:0};
 let started=false, paused=false, pointerLocked=false;
 
+// ========== 状态门控 ==========
+// 唯一 source of truth：游戏逻辑只在下面条件全满足时推进
+function canPlay(){
+  return started && !paused && !state.dead && !ui.isDialogueOpen() && !ui.isPanelOpen();
+}
+
+function enterPanel(mode){
+  paused=true;
+  document.exitPointerLock&&document.exitPointerLock();
+  if(mode==='inv') ui.openInventory();
+  else if(mode==='quest') ui.openQuests();
+  else if(mode==='pause') ui.openPause();
+}
+function closePanelAndResume(){
+  ui.closePanels();
+  paused=false;
+  tryLock();
+}
+
+function tryLock(){
+  if(canvas.requestPointerLock){
+    canvas.requestPointerLock();
+    // 某些浏览器策略可能同步拒绝：下一帧确认状态
+    setTimeout(()=>{
+      if(!document.pointerLockElement && !ui.isPanelOpen() && !ui.isDialogueOpen() && !state.dead){
+        // 真被拒绝了，安全回退：保持 paused=true 让面板可见（避免"画面不动+没面板"的死机感知）
+        if(ui.openPause){ ui.openPause(); paused=true; }
+      }
+    }, 120);
+  }
+}
+
+// ========== 按键 ==========
 window.addEventListener('keydown',e=>{
   if(e.repeat) return;
   keys[e.code]=true;
-  if(!started) return;
-  if(state.dead) return;
-  // 对话进行中只允许 Esc
-  if(ui.isDialogueOpen()){ if(e.code==='Escape'){ ui.hideDialogue(); tryLock(); } return; }
-  if(e.code==='Escape'){ togglePause(); return; }
+  if(!started || state.dead){
+    // 死亡界面只等 respawn 按钮，屏蔽其他键（除了 Esc 也没用）
+    return;
+  }
+  // 对话中只允许 Esc 关闭
+  if(ui.isDialogueOpen()){
+    if(e.code==='Escape'){ ui.hideDialogue(); closePanelAndResume(); }
+    return;
+  }
+  // 面板打开时只允许 Esc 关闭面板
+  if(ui.isPanelOpen()){
+    if(e.code==='Escape'){ closePanelAndResume(); }
+    return;
+  }
+  if(e.code==='Escape'){
+    // 游戏中：打开 pause 面板（paused=true + 退出 pointer lock）
+    enterPanel('pause');
+    return;
+  }
   if(paused) return;
-  if(e.code==='KeyV'){ const m=player.cycleMode(); ui.toast(`视角：${m==='third'?'第三人称':m==='first'?'第一人称':'上帝视角'}`,'gold'); }
-  if(e.code==='KeyI'){ ui.openInventory(); document.exitPointerLock&&document.exitPointerLock(); return; }
-  if(e.code==='KeyJ'){ ui.openQuests(); document.exitPointerLock&&document.exitPointerLock(); return; }
-  if(e.code==='KeyE'||e.code==='KeyF'){ doInteract(); }
-  if(e.code>='Digit1'&&e.code<='Digit8'){ const i=parseInt(e.code.slice(5))-1; ui.selectHot(i); tryUseSelected(); }
+  // ===== 下面是正常游戏中的按键 =====
+  if(e.code==='KeyV'){
+    const m=player.cycleMode();
+    ui.toast(`视角：${m==='third'?'第三人称':m==='first'?'第一人称':'上帝视角'}`,'gold');
+  }
+  if(e.code==='KeyI'){ enterPanel('inv'); return; }
+  if(e.code==='KeyJ'){ enterPanel('quest'); return; }
+  if(e.code==='KeyE'){ doInteract(); }
+  // 数字键只做"选中"，不再"自动使用" —— 避免切快捷栏时误吃
+  if(e.code>='Digit1'&&e.code<='Digit8'){
+    ui.selectHot(parseInt(e.code.slice(5))-1);
+  }
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 
@@ -51,33 +105,22 @@ canvas.addEventListener('click',()=>{
   if(ui.isPanelOpen()||ui.isDialogueOpen()) return;
   tryLock();
 });
+
+// 统一处理"浏览器丢了 pointer lock"的场景：
+// 只有当我们**没主动开面板**也**没对话**也**没死**时，才自动弹出 pause
+// 这样能避免和手动 Esc 打开 pause 的状态机打架
 document.addEventListener('pointerlockchange',()=>{
   pointerLocked=document.pointerLockElement===canvas;
   if(!pointerLocked && started && !state.dead && !ui.isPanelOpen() && !ui.isDialogueOpen()){
-    // 自动暂停（用户按了 Esc）
-    openPause();
+    paused=true;
+    ui.openPause();
   }
 });
+
 document.addEventListener('mousemove',e=>{
   if(!pointerLocked) return;
   input.dx+=e.movementX||0; input.dy+=e.movementY||0;
 });
-
-function tryLock(){ if(canvas.requestPointerLock) canvas.requestPointerLock(); }
-function openPause(){ paused=true; ui.openPause(); }
-function togglePause(){
-  if(ui.isPanelOpen()){ ui.closePanels(); paused=false; tryLock(); }
-  else { openPause(); document.exitPointerLock&&document.exitPointerLock(); }
-}
-
-// 尝试使用选中的快捷栏物品（按数字键时）
-function tryUseSelected(){
-  const id=state.selected; if(!id) return;
-  const def=ITEMS[id];
-  if(def && def.use && state.useItem(id)){
-    ui.toast(`使用了 ${def.name}`,'good');
-  }
-}
 
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight;
@@ -112,9 +155,7 @@ function doInteract(){
 function removeInteractable(it){
   const i=world.interactables.indexOf(it); if(i>=0) world.interactables.splice(i,1);
   if(it.mesh.parent) it.mesh.parent.remove(it.mesh);
-  // 移除碰撞体
-  world.colliders=world.colliders.filter(c=>!(Math.abs(c.minX+0.5 - (it.pos.x-0.5))<0.01 && Math.abs(c.minZ+0.5 - (it.pos.z-0.5))<0.01));
-  // 简化：按位置匹配
+  // 移除该物体对应的碰撞体（按中心距离匹配）
   world.colliders=world.colliders.filter(c=>{
     const cx=(c.minX+c.maxX)/2, cz=(c.minZ+c.maxZ)/2;
     return Math.hypot(cx-it.pos.x, cz-it.pos.z)>0.8;
@@ -184,6 +225,8 @@ function drink(it){
 let curNpc=null, curNode=0;
 function startDialogue(npc){
   curNpc=npc; curNode=0;
+  // 对话也视为一种 panel 状态：paused=true + 退 pointer lock
+  paused=true;
   document.exitPointerLock&&document.exitPointerLock();
   renderNode();
 }
@@ -201,7 +244,12 @@ function choose(ch){
   if(ch.take){ for(const [id,n] of Object.entries(ch.take)) state.removeItem(id,n); }
   if(ch.give){ for(const [id,n] of Object.entries(ch.give)){ state.addItem(id,n); ui.toast(`获得 ${ITEMS[id].name} ×${n}`,'gold'); } }
   if(ch.flag){ state.flags[ch.flag]=true; }
-  if(ch.next<0){ ui.hideDialogue(); curNpc=null; tryLock(); return; }
+  if(ch.next<0){
+    ui.hideDialogue(); curNpc=null;
+    paused=false;
+    tryLock();
+    return;
+  }
   curNode=ch.next; renderNode();
 }
 
@@ -228,13 +276,16 @@ document.getElementById('btn-respawn').addEventListener('click',respawn);
 document.getElementById('btn-help').addEventListener('click',()=>{
   ['WASD 移动 · Shift 奔跑 · 空格 跳跃','鼠标 视角 · V 切换视角','E 交互 · I 物品栏 · J 任务 · 1-8 快捷栏','Esc 暂停'].forEach((t,i)=>setTimeout(()=>ui.toast(t),i*600));
 });
+// pause 面板的"继续游戏"和所有 [data-close] 按钮：必须同步清 paused + 恢复 pointer lock
+document.getElementById('btn-resume').addEventListener('click',closePanelAndResume);
+document.querySelectorAll('#panel-layer [data-close]').forEach(b=>b.addEventListener('click',closePanelAndResume));
 
 // ---- 主循环 ----
 const clock=new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
   let dt=Math.min(clock.getDelta(),0.05);
-  if(started && !paused && !state.dead && !ui.isDialogueOpen() && !ui.isPanelOpen()){
+  if(canPlay()){
     // 输入映射
     input.f=keys['KeyW']; input.b=keys['KeyS']; input.l=keys['KeyA']; input.r=keys['KeyD'];
     input.jump=keys['Space']; input.sprint=keys['ShiftLeft']||keys['ShiftRight'];
@@ -262,6 +313,7 @@ function loop(){
     // 生存状态推进
     state.tick(dt, player, world, (reason)=>{
       document.exitPointerLock&&document.exitPointerLock();
+      paused=true; // 死亡后也视为 paused（游戏停止推进）
       ui.hideHUD(); ui.showDeath(reason);
     });
 
@@ -269,8 +321,8 @@ function loop(){
     if(state.stats.hp<30){ if(Math.random()<0.02) ui.flashDamage(); }
 
     ui.update(dt);
-  } else if(started){
-    // 暂停/对话时也渲染当前帧（不推进逻辑）
+  } else if(started && !state.dead){
+    // 暂停/对话时也渲染当前帧（但死亡后停止 world.update，避免没必要的消耗）
     world.update(state.time, player.pos);
   }
   renderer.render(scene,camera);

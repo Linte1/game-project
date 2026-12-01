@@ -12,15 +12,16 @@ export class UI {
   }
 
   bindHotbar(){
+    // hotbar 点击：选中该格（再次点击会取消，见 selectHot）
     $('hotbar').addEventListener('click',e=>{
       const slot=e.target.closest('.hot-slot'); if(!slot) return;
       this.selectHot(parseInt(slot.dataset.i));
     });
   }
-  bindPanels(){
-    document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>this.closePanels()));
-    $('btn-resume')?.addEventListener('click',()=>this.closePanels());
-  }
+  // 注意：btn-resume 和 [data-close] 的"关闭面板 + 恢复 paused + 重锁 pointer"
+  // 必须在 main.js 中绑定（因为涉及全局 paused 状态和 pointer lock）。
+  // 这里只暴露纯 DOM 关闭方法 closePanels()。
+  bindPanels(){}
 
   showHUD(){
     $('hud-stats').classList.remove('hidden');
@@ -182,7 +183,6 @@ export class UI {
     grid.innerHTML=html;
     grid.querySelectorAll('.inv-slot.has').forEach(s=>s.addEventListener('click',()=>this.showItemDetail(s.dataset.id)));
     $('inv-detail').innerHTML=`<span style="color:var(--mute)">点击物品查看详情</span>`;
-    grid.querySelectorAll('.inv-slot.has').forEach(s=>s.addEventListener('click',()=>this.showItemDetail(s.dataset.id)));
   }
   showItemDetail(id){
     const def=ITEMS[id]; if(!def) return;
