@@ -7,7 +7,7 @@ export const CONFIG = {
   jumpSpeed: 8,
   playerRadius: 0.5,
   interactRange: 3.2,
-  dayLengthSec: 180,       // 一昼夜 = 180 秒
+  dayLengthSec: 600,       // 一昼夜 = 600 秒（10 分钟，节奏更舒缓）
   startHour: 8,
 };
 

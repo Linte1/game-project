@@ -10,14 +10,26 @@ export class State {
     this.time=(CONFIG.startHour/24);     // 0..1
     this.day=1;
     this.stats={hp:100,hunger:100,thirst:100,stamina:100};
-    this.inv={};                          // id -> count
+    this.inv={water:1,berry:3};                        // 背包（随身）
+    this.storage={wood:12,stone:10,fiber:6,meat_raw:2,bandage:1}; // 仓库（家里）
+    this.gained={};                       // 累计"获得"数量（任务进度用，仓库库存不算）
     this.flags={};
     this.quests=QUESTS.map(q=>({...q, status:'active', progress:0, rewarded:false}));
-    this.hotbar=HOTBAR.slice();           // 8 个槽位，存 item id
+    // 快捷栏：只有真正拥有的物品才占位，其余是空槽
+    this.hotbar=[null,null,null,null,null,null,null,null];
+    this._autoFillHotbar();
     this.selected=null;                   // 当前选中的槽位索引
     this.dead=false;
     this.deathReason='';
     this.nearCampfire=false;
+  }
+  _autoFillHotbar(){
+    for(const id of Object.keys(this.inv)){
+      if((this.inv[id]||0)<=0) continue;
+      if(this.hotbar.includes(id)) continue;
+      const e=this.hotbar.indexOf(null);
+      if(e>=0) this.hotbar[e]=id;
+    }
   }
 
   // 当前选中的物品 id（没有物品的槽位视为未选中）
@@ -33,9 +45,9 @@ export class State {
     this.time+=dt/CONFIG.dayLengthSec;
     while(this.time>=1){ this.time-=1; this.day++; if(this.day>=2) this.flags.survived_day2=true; }
     const s=this.stats;
-    // 消耗
-    s.hunger=Math.max(0, s.hunger - 0.55*dt);
-    s.thirst=Math.max(0, s.thirst - 0.70*dt);
+    // 消耗（按 600 秒一昼夜重新平衡）
+    s.hunger=Math.max(0, s.hunger - 0.18*dt);
+    s.thirst=Math.max(0, s.thirst - 0.24*dt);
     // 体力
     if(player.sprinting && player.moving){
       s.stamina=Math.max(0, s.stamina - 26*dt);
@@ -56,25 +68,59 @@ export class State {
     this.updateQuests();
   }
 
-  // ----- 物品 -----
+  // ----- 物品（背包 + 仓库）-----
   addItem(id,n=1){
-    const def=ITEMS[id]; if(!def) return;
+    const def=ITEMS[id]; if(!def||n<=0) return;
+    const wasZero=this.totalCount(id)<=0;
     this.inv[id]=(this.inv[id]||0)+n;
+    this.gained[id]=(this.gained[id]||0)+n;   // 只统计真正"获得"的（采集/打猎/奖励）
+    // 新获得的物品自动放进第一个空快捷栏槽
+    if(wasZero && !this.hotbar.includes(id)){
+      const e=this.hotbar.indexOf(null);
+      if(e>=0) this.hotbar[e]=id;
+    }
   }
-  removeItem(id,n=1){
-    if(!this.hasItem(id,n)) return false;
-    this.inv[id]-=n;
-    if(this.inv[id]<=0) delete this.inv[id];
+  storageCount(id){ return this.storage[id]||0; }
+  totalCount(id){ return (this.inv[id]||0)+(this.storage[id]||0); }
+  hasItem(id,n=1){ return this.totalCount(id)>=n; }
+  count(id){ return this.inv[id]||0; }   // 背包内数量（物品栏显示用）
+
+  // 从"背包优先、仓库其次"扣除数量
+  takeAny(id,n=1){
+    if(n<=0 || this.totalCount(id)<n) return false;
+    let need=n;
+    const fromInv=Math.min(this.inv[id]||0, need);
+    if(fromInv>0){ this.inv[id]-=fromInv; if(this.inv[id]<=0) delete this.inv[id]; need-=fromInv; }
+    if(need>0){ this.storage[id]=(this.storage[id]||0)-need; if(this.storage[id]<=0) delete this.storage[id]; }
+    this._syncHotbar(id);
     return true;
   }
-  hasItem(id,n=1){ return (this.inv[id]||0)>=n; }
-  count(id){ return this.inv[id]||0; }
+  removeItem(id,n=1){ return n<=0?false:this.takeAny(id,n); }
+  drop(id,n=1){ return this.takeAny(id,n)?n:0; }
 
-  // 丢弃：返回实际丢弃数量（方便 world 生成掉落物）
-  drop(id,n=1){
-    if(!this.hasItem(id,n)) return 0;
-    if(!this.removeItem(id,n)) return 0;
-    return n;
+  // 物品总量为 0 时，清掉快捷栏对它的引用
+  _syncHotbar(id){
+    if(this.totalCount(id)>0) return;
+    for(let i=0;i<this.hotbar.length;i++) if(this.hotbar[i]===id) this.hotbar[i]=null;
+    if(this.selected!=null && !this.hotbar[this.selected]) this.selected=null;
+  }
+  // 背包 → 仓库（整组，n 可限制）
+  moveToStorage(id,n=Infinity){
+    const have=this.inv[id]||0; const move=Math.min(have,n);
+    if(move<=0) return 0;
+    this.inv[id]-=move; if(this.inv[id]<=0) delete this.inv[id];
+    this.storage[id]=(this.storage[id]||0)+move;
+    this._syncHotbar(id);
+    return move;
+  }
+  // 仓库 → 背包（整组）
+  takeFromStorage(id,n=Infinity){
+    const have=this.storage[id]||0; const move=Math.min(have,n);
+    if(move<=0) return 0;
+    this.storage[id]-=move; if(this.storage[id]<=0) delete this.storage[id];
+    this.inv[id]=(this.inv[id]||0)+move;
+    if(!this.hotbar.includes(id)){ const e=this.hotbar.indexOf(null); if(e>=0) this.hotbar[e]=id; }
+    return move;
   }
 
   useItem(id){
@@ -111,8 +157,10 @@ export class State {
   save(){
     try{
       const data={
+        v:3,   // 存档格式版本：旧版本存档会被忽略，避免快捷栏等结构错乱
         time:this.time, day:this.day, stats:{...this.stats},
-        inv:{...this.inv}, flags:{...this.flags},
+        inv:{...this.inv}, storage:{...this.storage}, flags:{...this.flags},
+        gained:{...this.gained},
         hotbar:this.hotbar.slice(), selected:this.selected,
         quests:this.quests.map(q=>({id:q.id,status:q.status,progress:q.progress,rewarded:q.rewarded})),
       };
@@ -125,9 +173,15 @@ export class State {
     try{
       const raw=localStorage.getItem(SAVE_KEY); if(!raw) return false;
       const d=JSON.parse(raw); if(!d||!d.stats) return false;
+      if(d.v!==3){                          // 旧格式存档：丢弃，按新游戏开始
+        localStorage.removeItem(SAVE_KEY);
+        return false;
+      }
       this.time=d.time??this.time; this.day=d.day??1;
       Object.assign(this.stats, d.stats);
       this.inv=d.inv||{}; this.flags=d.flags||{};
+      if(d.storage && typeof d.storage==='object') this.storage=d.storage;
+      if(d.gained && typeof d.gained==='object') this.gained=d.gained;
       if(Array.isArray(d.hotbar)&&d.hotbar.length===8) this.hotbar=d.hotbar.slice();
       this.selected=(typeof d.selected==='number')?d.selected:null;
       if(Array.isArray(d.quests)){
@@ -148,7 +202,7 @@ export class State {
       if(q.status!=='active') continue;
       const g=q.goal;
       if(g.type==='item'){
-        q.progress=this.count(g.item);
+        q.progress=this.gained[g.item]||0;   // 用累计获得量，仓库库存不计
         if(q.progress>=g.count) this.finishQuest(q);
       } else if(g.type==='flag'){
         if(this.flags[g.flag]) this.finishQuest(q);
@@ -158,7 +212,11 @@ export class State {
   finishQuest(q){
     q.status='done'; q.progress=q.goal.type==='item'?q.goal.count:1;
     if(!q.rewarded && q.reward?.items){
-      for(const [id,n] of Object.entries(q.reward.items)) this.addItem(id,n);
+      // 奖励直接入背包，不记入 gained（避免触发其他任务连锁完成）
+      for(const [id,n] of Object.entries(q.reward.items)){
+        this.inv[id]=(this.inv[id]||0)+n;
+        if(!this.hotbar.includes(id)){ const e=this.hotbar.indexOf(null); if(e>=0) this.hotbar[e]=id; }
+      }
       q.rewarded=true;
     }
   }

@@ -45,6 +45,7 @@ export class UI {
       const data=e.dataTransfer.getData('text/plain');
       if(data.startsWith('hot:')) this.swapHot(parseInt(data.slice(4)),to);
       else if(data.startsWith('item:')) this.assignHot(to,data.slice(5));
+      else if(data.startsWith('store:')) this.assignHot(to,data.slice(6));
     });
   }
   // 注意：btn-resume 和 [data-close] 的"关闭面板 + 恢复 paused + 重锁 pointer"
@@ -106,7 +107,7 @@ export class UI {
     const list=this.state.hotbar||HOTBAR;
     // 内容签名：避免每帧重建 DOM
     let sig='';
-    for(let i=0;i<8;i++){ const id=list[i]; sig+= (id?`${id}:${this.state.count(id)}`:'')+'|'; }
+    for(let i=0;i<8;i++){ const id=list[i]; sig+= (id?`${id}:${this.state.totalCount(id)}`:'')+'|'; }
     sig+='#'+this.state.selected;
     if(sig===this._hotSig) return;
     this._hotSig=sig;
@@ -114,7 +115,7 @@ export class UI {
     for(let i=0;i<8;i++){
       const id=list[i];
       const def=id?ITEMS[id]:null;
-      const cnt=id?this.state.count(id):0;
+      const cnt=id?this.state.totalCount(id):0;
       const has=def&&cnt>0;                       // 没拥有的物品 → 空槽留白
       const active=(this.state.selected===i&&has)?'active':'';
       if(has){
@@ -127,25 +128,30 @@ export class UI {
   }
   selectHot(i){
     const id=this.state.hotbar[i];
-    if(!id || this.state.count(id)<=0){ this.state.selected=null; this.renderHotbar(); return; }
+    if(!id || this.state.totalCount(id)<=0){ this.state.selected=null; this.renderHotbar(); return; }
     // 同格再次选中 → 取消
     if(this.state.selected===i){ this.state.selected=null; this.renderHotbar(); this.toast('取消选中',''); return; }
     this.state.selected=i; this.renderHotbar();
-    const def=ITEMS[id]; const cnt=this.state.count(id);
+    const def=ITEMS[id]; const cnt=this.state.totalCount(id);
     this.toast(`选中：${def.icon} ${def.name}（×${cnt}）`,'');
     if(this.sfx) this.sfx.ui();
   }
   // 右键快捷栏：直接使用
   useSlot(i){
     const id=this.state.hotbar[i];
-    if(!id || this.state.count(id)<=0){ this.toast('这个槽位是空的',''); return; }
+    if(!id || this.state.totalCount(id)<=0){ this.toast('这个槽位是空的',''); return; }
     const def=ITEMS[id];
     if(!def.use){ this.toast(`${def.name} 不能直接使用`,''); return; }
     if(this.state.useItem(id)){
       this.toast(`使用了 ${def.name}`,'good');
       if(this.sfx) this.sfx.eat();
-      this.renderHotbar();
+      this._hotSig=''; this.renderHotbar();
     }
+  }
+  // 右键画面：使用当前选中槽的物品
+  useSelected(){
+    if(this.state.selected==null){ this.toast('先用数字键或点击选中一个可食用物品',''); return; }
+    this.useSlot(this.state.selected);
   }
   swapHot(a,b){
     if(a===b) return;
@@ -245,15 +251,65 @@ export class UI {
   }
 
   // ---- 面板 ----
-  openInventory(){
+  // ---- 仓库面板（B 键）：人物状态 + 仓库 + 背包 + 快捷栏 ----
+  openStorage(){
     this.closePanels();
     $('panel-layer').classList.remove('hidden');
-    $('panel-inventory').style.display='block';
-    // 让下方快捷栏浮在面板遮罩之上，便于拖拽替换
+    $('panel-storage').style.display='flex';
+    // 下方快捷栏浮到面板之上，便于拖拽
     $('hotbar').classList.add('panel-mode');
     this._hotSig=''; this.renderHotbar();
+    this.renderStorage();
     this.renderInventory();
+    this.renderCharStats();
   }
+  renderCharStats(){
+    const s=this.state.stats;
+    const set=(id,v)=>{ const el=$(id); if(el) el.textContent=Math.round(v); };
+    set('cs-hp',s.hp); set('cs-hunger',s.hunger); set('cs-thirst',s.thirst); set('cs-stam',s.stamina);
+    const bar=(id,v)=>{ const el=$(id); if(el){ el.style.width=Math.max(0,Math.min(100,v))+'%'; } };
+    bar('cs-bar-hp',s.hp); bar('cs-bar-hunger',s.hunger); bar('cs-bar-thirst',s.thirst); bar('cs-bar-stam',s.stamina);
+    const hh=String(this.state.hour()).padStart(2,'0'), mm=String(this.state.minute()).padStart(2,'0');
+    const done=this.state.quests.filter(q=>q.status==='done').length;
+    const meta=$('char-meta');
+    if(meta) meta.innerHTML=`第 ${this.state.day} 天 · ${hh}:${mm}<br>${this.world.locationName(this.player.pos)}<br>任务完成 ${done}/${this.state.quests.length}`;
+  }
+  renderStorage(){
+    const grid=$('storage-grid'); if(!grid) return;
+    const ids=Object.keys(this.state.storage);
+    let html='';
+    for(let i=0;i<24;i++){
+      const id=ids[i];
+      if(id){ const def=ITEMS[id]; const cnt=this.state.storage[id];
+        html+=`<div class="inv-slot has store-slot" data-id="${id}" draggable="true" title="拖到背包或快捷栏"><span class="ico">${def.icon}</span><span class="cnt">${cnt}</span></div>`;
+      } else html+=`<div class="inv-slot"></div>`;
+    }
+    grid.innerHTML=html;
+    grid.querySelectorAll('.store-slot').forEach(s=>{
+      s.addEventListener('click',()=>this.showItemDetail(s.dataset.id));
+      s.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain','store:'+s.dataset.id); e.dataTransfer.effectAllowed='copy'; });
+    });
+    // 背包/快捷栏 → 仓库
+    grid.ondragover=e=>{ e.preventDefault(); };
+    grid.ondrop=e=>{
+      e.preventDefault();
+      const data=e.dataTransfer.getData('text/plain');
+      if(data.startsWith('item:')){
+        const id=data.slice(5); const m=this.state.moveToStorage(id);
+        if(m>0){ this.toast(`存入仓库 ${ITEMS[id].name}×${m}`,'good'); if(this.sfx) this.sfx.ui(); }
+        this._hotSig=''; this.renderStorage(); this.renderInventory(); this.renderHotbar();
+      } else if(data.startsWith('hot:')){
+        const i=parseInt(data.slice(4)); const id=this.state.hotbar[i];
+        if(id){
+          this.state.hotbar[i]=null;
+          const m=this.state.moveToStorage(id);
+          if(m>0) this.toast(`存入仓库 ${ITEMS[id].name}×${m}`,'good');
+          this._hotSig=''; this.renderHotbar(); this.renderStorage(); this.renderInventory();
+        }
+      }
+    };
+  }
+  openInventory(){ this.openStorage(); }   // 兼容旧调用
   openQuests(){
     this.closePanels();
     $('panel-layer').classList.remove('hidden');
@@ -290,7 +346,21 @@ export class UI {
         e.dataTransfer.effectAllowed='copy';
       });
     });
-    $('inv-detail').innerHTML=`<span style="color:var(--mute)">点击物品查看详情 · 把物品拖到下方快捷栏可替换</span>`;
+    // 仓库 → 背包；快捷栏 → 移出快捷栏
+    grid.ondragover=e=>{ e.preventDefault(); };
+    grid.ondrop=e=>{
+      e.preventDefault();
+      const data=e.dataTransfer.getData('text/plain');
+      if(data.startsWith('store:')){
+        const id=data.slice(6); const m=this.state.takeFromStorage(id);
+        if(m>0){ this.toast(`从仓库取出 ${ITEMS[id].name}×${m}`,'good'); if(this.sfx) this.sfx.ui(); }
+        this._hotSig=''; this.renderStorage(); this.renderInventory(); this.renderHotbar();
+      } else if(data.startsWith('hot:')){
+        const i=parseInt(data.slice(4));
+        if(this.state.hotbar[i]){ this.state.hotbar[i]=null; this._hotSig=''; this.renderHotbar(); }
+      }
+    };
+    $('inv-detail').innerHTML=`<span style="color:var(--mute)">点击查看详情 · 拖到上方仓库或下方快捷栏即可移动</span>`;
     this.renderCrafting();
   }
   renderCrafting(){

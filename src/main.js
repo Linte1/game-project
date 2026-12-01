@@ -91,7 +91,7 @@ function canPlay(){
 function enterPanel(mode){
   paused=true;
   document.exitPointerLock&&document.exitPointerLock();
-  if(mode==='inv') ui.openInventory();
+  if(mode==='storage') ui.openStorage();
   else if(mode==='quest') ui.openQuests();
   else if(mode==='pause') ui.openPause();
 }
@@ -103,7 +103,11 @@ function closePanelAndResume(){
 
 function tryLock(){
   if(canvas.requestPointerLock){
-    canvas.requestPointerLock();
+    try{
+      const p=canvas.requestPointerLock();
+      // 新版浏览器返回 Promise，被拒绝时避免 unhandled rejection 红字
+      if(p&&typeof p.catch==='function') p.catch(()=>{});
+    }catch(e){}
     // 某些浏览器策略可能同步拒绝：下一帧确认状态
     setTimeout(()=>{
       if(!document.pointerLockElement && !ui.isPanelOpen() && !ui.isDialogueOpen() && !state.dead){
@@ -143,7 +147,7 @@ window.addEventListener('keydown',e=>{
     const m=player.cycleMode();
     ui.toast(`视角：${m==='third'?'第三人称':m==='first'?'第一人称':'上帝视角'}`,'gold');
   }
-  if(e.code==='KeyI'){ enterPanel('inv'); return; }
+  if(e.code==='KeyB'){ enterPanel('storage'); return; }
   if(e.code==='KeyJ'){ enterPanel('quest'); return; }
   // E 键：只处理 NPC 对话 / 动物攻击（其他交互走左键长按）
   if(e.code==='KeyE'){
@@ -186,9 +190,12 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 
 // ========== 鼠标：左键长按触发交互 ==========
+// 右键 = 使用当前选中的物品（喝水/吃东西）；全局屏蔽右键菜单
+document.addEventListener('contextmenu',e=>{ if(started) e.preventDefault(); });
 canvas.addEventListener('mousedown',e=>{
   if(!started||state.dead) return;
   if(ui.isPanelOpen()||ui.isDialogueOpen()) return;
+  if(e.button===2){ ui.useSelected(); return; }   // 右键：吃喝
   if(e.button!==0) return; // 只看左键
   leftPressing=true; leftDownSince=performance.now(); longPressTriggered=false;
 });
@@ -388,7 +395,7 @@ function respawn(){
 document.getElementById('btn-start').addEventListener('click',startGame);
 document.getElementById('btn-respawn').addEventListener('click',respawn);
 document.getElementById('btn-help').addEventListener('click',()=>{
-  ['WASD 移动 · Shift 奔跑 · 空格 跳跃','鼠标 视角 · V 切换视角','左键长按 交互（砍/采/开/睡/取水/攻击动物）','E 与 NPC 对话 · F 拾取 · G 丢弃','I 物品栏 · J 任务 · 1-8 快捷栏 · Esc 暂停'].forEach((t,i)=>setTimeout(()=>ui.toast(t),i*650));
+  ['WASD 移动 · Shift 奔跑 · 空格 跳跃','鼠标 视角 · V 切换视角','左键长按 交互（砍/采/开/睡/取水/攻击动物）','E 与 NPC 对话 · F 拾取 · G 丢弃','右键 喝水/吃东西（使用选中物品）','B 仓库（人物状态/拖拽物品） · J 任务 · 1-8 快捷栏 · Esc 暂停'].forEach((t,i)=>setTimeout(()=>ui.toast(t),i*650));
 });
 // pause 面板的"继续游戏"和所有 [data-close] 按钮：必须同步清 paused + 恢复 pointer lock
 document.getElementById('btn-resume').addEventListener('click',closePanelAndResume);

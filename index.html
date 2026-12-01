@@ -80,8 +80,9 @@
         <div><b>鼠标</b> 视角 · <b>V</b> 切换视角(第三/第一/上帝)</div>
         <div><b>左键长按</b> 砍/采/开篝火/睡觉/取水/攻击动物</div>
         <div><b>E</b> 与 NPC 对话 · <b>F</b> 拾取附近 · <b>G</b> 丢弃 1 个</div>
-        <div><b>右键</b> 快捷栏快速使用 · 物品栏内可拖拽物品到快捷栏</div>
-        <div><b>1-8</b> 选中快捷栏 · <b>I</b> 物品栏(含制作) · <b>J</b> 任务 · <b>Esc</b> 暂停</div>
+        <div><b>右键</b> 喝水 / 吃东西（使用当前选中物品）</div>
+        <div><b>B</b> 仓库（人物状态 · 仓库/背包/快捷栏拖拽互通） · <b>J</b> 任务</div>
+        <div><b>1-8</b> 选中快捷栏 · <b>Esc</b> 暂停</div>
       </div>
       <button id="btn-start">开始游戏</button>
     </div>
@@ -89,13 +90,39 @@
 
   <!-- 暂停/物品栏/任务 通用面板层 -->
   <div id="panel-layer" class="hidden">
-    <div class="panel" id="panel-inventory">
-      <div class="panel-head"><span>🎒 物品栏</span><button class="close" data-close>✕</button></div>
-      <div class="panel-body">
-        <div id="inv-grid"></div>
-        <div id="inv-detail"></div>
-        <div class="craft-title">🔨 制作</div>
-        <div id="craft-list"></div>
+    <div class="panel" id="panel-storage">
+      <div class="panel-head"><span>📦 仓库</span><button class="close" data-close>✕</button></div>
+      <div class="panel-body storage-body">
+        <!-- 左：人物形象与状态 -->
+        <div class="char-side">
+          <div class="char-figure">
+            <div class="cf-hat"></div>
+            <div class="cf-head"></div>
+            <div class="cf-body"></div>
+            <div class="cf-arm l"></div>
+            <div class="cf-arm r"></div>
+            <div class="cf-leg l"></div>
+            <div class="cf-leg r"></div>
+          </div>
+          <div class="char-title">🧍 旅人</div>
+          <div class="char-bars">
+            <div class="cb"><span>❤ 生命</span><div class="cb-track"><i id="cs-bar-hp"></i></div><b id="cs-hp">100</b></div>
+            <div class="cb"><span>🍖 饥饿</span><div class="cb-track"><i id="cs-bar-hunger" class="hunger"></i></div><b id="cs-hunger">100</b></div>
+            <div class="cb"><span>💧 口渴</span><div class="cb-track"><i id="cs-bar-thirst" class="thirst"></i></div><b id="cs-thirst">100</b></div>
+            <div class="cb"><span>⚡ 体力</span><div class="cb-track"><i id="cs-bar-stam" class="stam"></i></div><b id="cs-stam">100</b></div>
+          </div>
+          <div class="char-meta" id="char-meta"></div>
+        </div>
+        <!-- 右：仓库 + 背包 + 制作 -->
+        <div class="storage-main">
+          <div class="sec-title">📦 仓库 <small>拖动可在仓库 / 背包 / 快捷栏之间移动</small></div>
+          <div id="storage-grid"></div>
+          <div class="sec-title">🎒 背包</div>
+          <div id="inv-grid"></div>
+          <div id="inv-detail"></div>
+          <div class="craft-title">🔨 制作</div>
+          <div id="craft-list"></div>
+        </div>
       </div>
     </div>
     <div class="panel" id="panel-quest">
