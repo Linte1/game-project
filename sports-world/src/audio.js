@@ -141,5 +141,26 @@ export const sfx = {
   },
   countdown(final) {
     tone(final ? 900 : 460, final ? 0.4 : 0.14, { type: 'square', gain: final ? 0.1 : 0.07 });
+  },
+  /** 完美击球：清脆的三连音 */
+  perfectHit() {
+    tone(1200, 0.08, { type: 'triangle', gain: 0.12 });
+    tone(1800, 0.12, { type: 'triangle', gain: 0.1, delay: 0.04 });
+    tone(2400, 0.16, { type: 'sine', gain: 0.08, delay: 0.08 });
+  },
+  /** 正常击球 */
+  normalHit() {
+    noise(0.22, { gain: 0.14, freq: 1000, q: 0.8 });
+  },
+  /** 勉强击球：闷响 */
+  weakHit() {
+    noise(0.18, { gain: 0.1, freq: 600, q: 0.6 });
+    tone(200, 0.12, { type: 'sine', gain: 0.06, freqEnd: 120 });
+  },
+  /** 庆祝：短促的欢呼 */
+  celebrate() {
+    [660, 880, 1100].forEach((f, i) => {
+      tone(f, 0.15, { type: 'triangle', gain: 0.08, delay: i * 0.06 });
+    });
   }
 };

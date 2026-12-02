@@ -60,6 +60,7 @@ export class Player {
     this.shootTimer = 0;
     this.kickTimer = 0;
     this.swingTimer = 0;
+    this.celebrateTimer = 0;
     this.racket = null;
     this.idleTime = Math.random() * 10;
     this.stepPhase = 0;
@@ -355,6 +356,11 @@ export class Player {
     this.swingTimer = 0.45;
   }
 
+  /** 得分庆祝：举手 + 跳跃 */
+  playCelebrate() {
+    this.celebrateTimer = 0.9;
+  }
+
   attachRacket() {
     if (this.racket) return;
     const group = new THREE.Group();
@@ -457,6 +463,7 @@ export class Player {
     this.shootTimer = Math.max(0, this.shootTimer - dt);
     this.kickTimer = Math.max(0, this.kickTimer - dt);
     this.swingTimer = Math.max(0, this.swingTimer - dt);
+    this.celebrateTimer = Math.max(0, this.celebrateTimer - dt);
 
     const moveTarget = THREE.MathUtils.clamp(speed / 5.4, 0, 1);
     this.moveBlend += (moveTarget - this.moveBlend) * Math.min(1, 10 * dt);
@@ -534,6 +541,20 @@ export class Player {
       armLX = 0.45 * k;
       bodyTilt += 0.07 * k;
       bodyY += 0.02 * k;
+    }
+
+    // 庆祝动作覆盖：双手高举 + 小跳 + 身体后仰
+    if (this.celebrateTimer > 0) {
+      const t = 1 - this.celebrateTimer / 0.9;
+      const k = Math.sin(t * Math.PI);
+      armLX = -2.8 * k;
+      armRX = -2.8 * k;
+      lowerArmL = -0.3 * k;
+      lowerArmR = -0.3 * k;
+      bodyTilt = -0.12 * k;
+      bodyY += Math.abs(Math.sin(t * Math.PI * 2)) * 0.12 * k;
+      legLX *= 1 - k * 0.8;
+      legRX *= 1 - k * 0.8;
     }
 
     // 应用：腿部抵消躯干前倾，脚不容易离地

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { LAYOUT } from './world.js';
-import { state, spendStamina, regenStamina, maxStamina } from './state.js';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js';
 import { sfx } from './audio.js';
 import { Player } from './player.js';
 
@@ -570,7 +570,13 @@ class BasketballGame extends FreeSportBase {
     this.shots += 1;
 
     spendStamina(4);
-    sfx.shoot();
+    if (inPerfect) {
+      sfx.perfectHit();
+      this.ctx.vibrate?.(20);
+      this.ctx.ui.toast('完美出手！', 'good');
+    } else {
+      sfx.shoot();
+    }
     this.ctx.ui.setPower(0, null, null);
     this.ctx.ui.showPower(false);
     this.syncTop();
@@ -830,6 +836,9 @@ class BasketballGame extends FreeSportBase {
     this.made += 1;
     this.streak += 1;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
+    state.stats.totalScores += 1;
+    state.stats.bestStreak = Math.max(state.stats.bestStreak, this.streak);
+    if (this.layup?.dunk) state.stats.dunks += 1;
     // 连中 3 球起给额外奖励分，连中越多奖励越高（上限 +3）
     const bonus = this.streak >= 3 ? Math.min(3, Math.floor(this.streak / 3)) : 0;
     this.score += this.points + bonus;
@@ -839,6 +848,12 @@ class BasketballGame extends FreeSportBase {
     this.spawnBurst(new THREE.Vector3(h.x, Math.max(2.6, h.y - 0.2), h.z), 0xffd08a, 24, 5.2);
     sfx.score();
     sfx.cheer();
+    sfx.celebrate();
+    this.ctx.player.playCelebrate();
+    this.ctx.vibrate?.(50);
+    // 检查成就
+    const unlocked = checkAchievements();
+    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
     const label = this.pendingLabel || (this.points === 3 ? '三分命中！' : '进球！');
     this.pendingLabel = null;
     this.ctx.ui.toast(`${label} +${this.points}${bonus ? ` · 连中奖励 +${bonus}` : ''}`, 'good');
@@ -916,6 +931,16 @@ class FootballGame extends FreeSportBase {
     this.aimLine.visible = false;
     this.aimLine.frustumCulled = false;
     this.group.add(this.aimLine);
+
+    // 落点预测圈：水平圆环，随瞄准方向实时移动
+    this.landingRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.3, 0.38, 24),
+      new THREE.MeshBasicMaterial({ color: 0x7cfc9b, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+    );
+    this.landingRing.rotation.x = -Math.PI / 2;
+    this.landingRing.position.y = 0.06;
+    this.landingRing.visible = false;
+    this.group.add(this.landingRing);
   }
 
   buildKeeper(goal, kitColor) {
@@ -1040,6 +1065,7 @@ class FootballGame extends FreeSportBase {
     this.ballCurve = 0;
     this.pendingReturn = -1;
     if (this.aimLine) this.aimLine.visible = false;
+    if (this.landingRing) this.landingRing.visible = false;
     this.ball.position.copy(this.ctx.player.position);
     if (msg) this.ctx.ui.toast(msg, 'warn');
     this.syncTip();
@@ -1048,6 +1074,7 @@ class FootballGame extends FreeSportBase {
   shoot() {
     this.charging = false;
     this.aimLine.visible = false;
+    this.landingRing.visible = false;
     const aimYaw = this.forwardYaw();
     this.ctx.player.facing = aimYaw;
     this.ctx.player.body.rotation.y = aimYaw;
@@ -1093,6 +1120,7 @@ class FootballGame extends FreeSportBase {
   updateAimPreview() {
     if (!this.charging) {
       this.aimLine.visible = false;
+      this.landingRing.visible = false;
       return;
     }
     const p0 = this.ball.position.clone();
@@ -1110,6 +1138,9 @@ class FootballGame extends FreeSportBase {
     let z = p0.z;
     const arr = this.aimLine.geometry.attributes.position.array;
     const step = 0.075;
+    let landX = x;
+    let landZ = z;
+    let landed = false;
     for (let i = 0; i < this.aimCount; i += 1) {
       arr[i * 3] = x;
       arr[i * 3 + 1] = Math.max(0.08, y);
@@ -1127,10 +1158,19 @@ class FootballGame extends FreeSportBase {
       x += vx * step;
       y += vy * step;
       z += vz * step;
+      // 记录落点（y 首次 <= 0.08 时的位置）
+      if (!landed && y <= 0.08) {
+        landX = x;
+        landZ = z;
+        landed = true;
+      }
     }
     this.aimLine.geometry.attributes.position.needsUpdate = true;
     this.aimLine.computeLineDistances();
     this.aimLine.visible = true;
+    // 落点圆圈
+    this.landingRing.position.set(landX, 0.06, landZ);
+    this.landingRing.visible = true;
   }
 
   update(dt, input) {
@@ -1371,6 +1411,12 @@ class FootballGame extends FreeSportBase {
     if (goal) this.spawnBurst(new THREE.Vector3(goal.x, this.goalHeight * 0.55, goal.z), 0x7cfc9b, 24, 5);
     sfx.score();
     sfx.cheer();
+    sfx.celebrate();
+    this.ctx.player.playCelebrate();
+    this.ctx.vibrate?.(50);
+    state.stats.totalScores += 1;
+    const unlocked = checkAchievements();
+    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
     this.ctx.ui.toast('进球！漂亮！', 'good');
     this.ballState = 'loose';
     this.pendingReturn = 1.6;
@@ -1633,7 +1679,10 @@ class BadmintonGame extends FreeSportBase {
       this.ctx.ui.toast('勉强够到！', 'warn');
     }
     spendStamina(smash ? 4 : 2);
-    sfx.whoosh();
+    // 音效分层：完美清脆、正常有力、勉强闷响
+    if (perfect) { sfx.perfectHit(); this.ctx.vibrate?.(15); }
+    else if (weak) sfx.weakHit();
+    else sfx.normalHit();
     this.syncTip();
   }
 
@@ -1783,6 +1832,12 @@ class BadmintonGame extends FreeSportBase {
       this.playerScore += 1;
       sfx.score();
       sfx.cheer();
+      sfx.celebrate();
+      this.ctx.player.playCelebrate();
+      this.ctx.vibrate?.(30);
+      state.stats.totalScores += 1;
+      const unlocked = checkAchievements();
+      unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
       this.ctx.ui.toast(`得分！${reason}`, 'good');
     } else {
       this.aiScore += 1;

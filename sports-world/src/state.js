@@ -37,6 +37,27 @@ const TITLES = [
   '职业新秀', '全明星', '体坛健将', '传奇运动员', '体育大神'
 ];
 
+// 成就系统：达成后解锁皮肤
+export const ACHIEVEMENTS = [
+  { id: 'first_score', title: '首开纪录', desc: '任意项目首次得分', icon: '🎯', skin: 'blue', check: (s) => s.stats.totalScores >= 1 },
+  { id: 'streak_5', title: '手感火热', desc: '篮球连续命中 5 球', icon: '🔥', skin: 'red', check: (s) => s.stats.bestStreak >= 5 },
+  { id: 'dunk_3', title: '扣篮大师', desc: '单场扣篮 3 次', icon: '💪', skin: 'purple', check: (s) => s.stats.dunks >= 3 },
+  { id: 'football_5', title: '百步穿杨', desc: '足球单场进 5 球', icon: '⚽', skin: 'green', check: (s) => s.stats.bestFootball >= 5 },
+  { id: 'badminton_win', title: '羽球高手', desc: '羽毛球赢下一局', icon: '🏸', skin: 'cyan', check: (s) => s.skills.badminton.wins >= 1 },
+  { id: 'all_5', title: '全能运动员', desc: '三个项目各训练 5 次', icon: '🏆', skin: 'black', check: (s) => SPORT_IDS.every((id) => s.skills[id].plays >= 5) }
+];
+
+// 皮肤定义：成就解锁
+export const SKINS = {
+  default: { name: '经典橙', jersey: 0xff8a2b, shorts: 0x1e2b45, number: '7', locked: false },
+  blue: { name: '海洋蓝', jersey: 0x2f6fbd, shorts: 0xffffff, number: '23', locked: true, achieve: 'first_score' },
+  red: { name: '火焰红', jersey: 0xd9534f, shorts: 0x1a1a2e, number: '10', locked: true, achieve: 'streak_5' },
+  purple: { name: '王者紫', jersey: 0x8a6bd1, shorts: 0x1a1a2e, number: '8', locked: true, achieve: 'dunk_3' },
+  green: { name: '草地绿', jersey: 0x2ec27e, shorts: 0xffffff, number: '9', locked: true, achieve: 'football_5' },
+  cyan: { name: '天空青', jersey: 0x35d6e8, shorts: 0x1b2a45, number: '11', locked: true, achieve: 'badminton_win' },
+  black: { name: '暗夜黑', jersey: 0x1a1a2e, shorts: 0x333333, number: '99', locked: true, achieve: 'all_5' }
+};
+
 // 主线任务链（可做可不做）
 export const QUESTS = [
   {
@@ -105,11 +126,16 @@ function defaultState() {
       trainings: 0,
       bestBasketball: 0,
       bestFootball: 0,
-      questsDone: 0
+      questsDone: 0,
+      totalScores: 0,
+      bestStreak: 0,
+      dunks: 0
     },
     // 本地排行榜：每个项目保留前 5 条最佳成绩
     records: { basketball: [], football: [], badminton: [] },
-    quest: { index: 0, done: [] }
+    quest: { index: 0, done: [] },
+    achievements: [],
+    skin: 'default'
   };
 }
 
@@ -305,4 +331,40 @@ export function questStatus(index) {
   if (index < state.quest.index) return 'done';
   if (index === state.quest.index) return 'active';
   return 'locked';
+}
+
+/* ---------------- 成就与皮肤 ---------------- */
+
+/** 检查并解锁新成就，返回本次解锁的成就数组 */
+export function checkAchievements() {
+  const unlocked = [];
+  ACHIEVEMENTS.forEach((a) => {
+    if (state.achievements.includes(a.id)) return;
+    if (a.check(state)) {
+      state.achievements.push(a.id);
+      unlocked.push(a);
+      // 解锁对应皮肤
+      if (a.skin && SKINS[a.skin]) SKINS[a.skin].locked = false;
+    }
+  });
+  if (unlocked.length) saveState();
+  return unlocked;
+}
+
+/** 获取当前皮肤配置 */
+export function currentSkin() {
+  return SKINS[state.skin] || SKINS.default;
+}
+
+/** 切换皮肤（仅已解锁的） */
+export function setSkin(id) {
+  if (!SKINS[id] || SKINS[id].locked) return false;
+  state.skin = id;
+  saveState();
+  return true;
+}
+
+/** 获取所有皮肤列表（含锁定状态） */
+export function skinList() {
+  return Object.entries(SKINS).map(([id, s]) => ({ id, ...s }));
 }

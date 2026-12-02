@@ -7,9 +7,15 @@ import { UI } from './ui.js';
 import { SportsManager } from './sports.js';
 import * as S from './state.js';
 import { initAudio, sfx, startMusic, setMusicDucked } from './audio.js';
+import { currentSkin } from './state.js';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+
+/** 移动端震动反馈 */
+export function vibrate(ms = 30) {
+  if (isTouch && navigator.vibrate) navigator.vibrate(ms);
+}
 
 // 移动端：尝试锁定横屏（需要用户交互后才能生效）
 if (isTouch) {
@@ -37,7 +43,9 @@ camera.position.set(0, 8, 28);
 camera.lookAt(0, 1, 0);
 
 const world = new World(scene);
-const player = new Player(scene);
+// 应用当前皮肤
+const skin = currentSkin();
+const player = new Player(scene, { jersey: skin.jersey, shorts: skin.shorts, number: skin.number });
 player.teleport(0, 8, Math.PI);
 
 const ui = new UI();
@@ -47,6 +55,7 @@ const sports = new SportsManager({
   player,
   ui,
   world,
+  vibrate,
   onFinish: handleFinish
 });
 
