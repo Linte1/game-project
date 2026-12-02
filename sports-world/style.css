@@ -597,6 +597,8 @@ canvas#game {
   background: rgba(40, 70, 120, 0.45); border-color: rgba(140, 180, 255, 0.35); color: #cfe1ff;
 }
 .tbtn:active { filter: brightness(1.25); }
+.tbtn.pressed { filter: brightness(1.35); transform: scale(0.93); }
+.tbtn { transition: transform 0.08s ease, filter 0.08s ease; }
 
 /* ===================== 竖屏提示：要求横屏 ===================== */
 #rotate-hint {

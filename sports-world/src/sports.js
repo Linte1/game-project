@@ -162,6 +162,11 @@ class FreeSportBase {
     return this.camYaw + Math.PI;
   }
 
+  /** 按设备切换提示文案：触屏用虚拟按键说法，桌面用键鼠说法 */
+  tip(desktop, mobile) {
+    this.ctx.ui.sportTip(this.ctx.isTouch ? (mobile || desktop) : desktop);
+  }
+
   movePlayer(dt, input) {
     const cy = this.camYaw;
     const fx = -Math.sin(cy);
@@ -354,7 +359,10 @@ class BasketballGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(true);
     ui.setPower(0, this.perfect.start, this.perfect.end);
-    ui.sportTip('WASD 移动 · 鼠标视角 · 按住左键蓄力投篮 · 靠近球自动拾取');
+    this.tip(
+      'WASD 移动 · 鼠标视角 · 按住左键蓄力投篮 · 靠近球自动拾取',
+      '左侧拖动移动 · 按住「投篮」蓄力，松手出手 · 靠近球自动拾取'
+    );
     this.syncTop();
   }
 
@@ -411,7 +419,7 @@ class BasketballGame extends FreeSportBase {
       if (d < bestD) { bestD = d; best = h; }
     });
     if (!best) {
-      this.ctx.ui.toast('靠近篮筐再按 Shift 上篮', 'warn');
+      this.ctx.ui.toast(this.ctx.isTouch ? '靠近篮筐再按「冲刺」上篮' : '靠近篮筐再按 Shift 上篮', 'warn');
       return;
     }
     if (state.stamina < 4) {
@@ -587,13 +595,16 @@ class BasketballGame extends FreeSportBase {
     const ui = this.ctx.ui;
     if (this.ballState === 'held') {
       const level = state.skills.basketball.level;
-      ui.sportTip(`WASD 移动 · 按住左键蓄力投篮 · 靠近篮下按 Shift 上篮${level >= 3 ? ' / 扣篮' : '（Lv.3 解锁扣篮）'} · R 要球`);
+      this.tip(
+        `WASD 移动 · 按住左键蓄力投篮 · 靠近篮下按 Shift 上篮${level >= 3 ? ' / 扣篮' : '（Lv.3 解锁扣篮）'} · R 要球`,
+        `左侧拖动移动 · 按住「投篮」蓄力 · 篮下按「冲刺」上篮${level >= 3 ? '/扣篮' : '（Lv.3 解锁扣篮）'} · 「要球」拿球`
+      );
       ui.showPower(true);
     } else if (this.ballState === 'flying') {
-      ui.sportTip('球已出手，看看这一球的结果…');
+      this.tip('球已出手，看看这一球的结果…');
       ui.showPower(false);
     } else {
-      ui.sportTip('跑到篮球旁边自动拾取 · 按 R 可直接要球');
+      this.tip('跑到篮球旁边自动拾取 · 按 R 可直接要球', '跑到篮球旁边自动拾取 · 点「要球」直接拿球');
       ui.showPower(false);
     }
   }
@@ -934,11 +945,15 @@ class FootballGame extends FreeSportBase {
 
     // 落点预测圈：水平圆环，随瞄准方向实时移动
     this.landingRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.3, 0.38, 24),
-      new THREE.MeshBasicMaterial({ color: 0x7cfc9b, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.42, 0.68, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe066, transparent: true, opacity: 0.95,
+        side: THREE.DoubleSide, depthWrite: false
+      })
     );
     this.landingRing.rotation.x = -Math.PI / 2;
-    this.landingRing.position.y = 0.06;
+    this.landingRing.position.y = 0.08;
+    this.landingRing.renderOrder = 3;
     this.landingRing.visible = false;
     this.group.add(this.landingRing);
   }
@@ -994,7 +1009,10 @@ class FootballGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(true);
     ui.setPower(0, null, null);
-    ui.sportTip(`WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右移动鼠标踢出${state.skills.football.level >= 2 ? '弧线球' : '轻微弧线'} · R 要球`);
+    this.tip(
+      `WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右移动鼠标踢出${state.skills.football.level >= 2 ? '弧线球' : '轻微弧线'} · R 要球`,
+      '左侧拖动移动 · 按住「射门」蓄力 · 按住时左右滑动踢出弧线球'
+    );
     this.syncTop();
   }
 
@@ -1019,13 +1037,16 @@ class FootballGame extends FreeSportBase {
   syncTip() {
     const ui = this.ctx.ui;
     if (this.ballState === 'held') {
-      ui.sportTip(`WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右摆动鼠标踢弧线 · 力度越大越快 · R 要球`);
+      this.tip(
+        'WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右摆动鼠标踢弧线 · 力度越大越快 · R 要球',
+        '左侧拖动移动 · 按住「射门」蓄力，左右滑动踢弧线 · 力度越大越快'
+      );
       ui.showPower(true);
     } else if (this.ballState === 'flying') {
-      ui.sportTip('射门！看看守门员能不能扑到…');
+      this.tip('射门！看看守门员能不能扑到…');
       ui.showPower(false);
     } else {
-      ui.sportTip('跑过去把球捡回来 · 按 R 可直接要球');
+      this.tip('跑过去把球捡回来 · 按 R 可直接要球', '跑过去把球捡回来 · 点「要球」直接要球');
       ui.showPower(false);
     }
   }
@@ -1168,9 +1189,13 @@ class FootballGame extends FreeSportBase {
     this.aimLine.geometry.attributes.position.needsUpdate = true;
     this.aimLine.computeLineDistances();
     this.aimLine.visible = true;
-    // 落点圆圈
-    this.landingRing.position.set(landX, 0.06, landZ);
-    this.landingRing.visible = true;
+    // 落点圆圈：只有真正算出落点时才显示，避免停在脚边误导
+    if (landed) {
+      this.landingRing.position.set(landX, 0.06, landZ);
+      this.landingRing.visible = true;
+    } else {
+      this.landingRing.visible = false;
+    }
   }
 
   update(dt, input) {
@@ -1494,7 +1519,10 @@ class BadmintonGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(false);
     ui.setPower(0, null, null);
-    ui.sportTip('按左键发球 · WASD 移动 · 靠近球按左键挥拍 · Shift 扣杀 / F 挑高球 · 网前 W+左键放小球 · 空挥可做假动作');
+    this.tip(
+      '按左键发球 · WASD 移动 · 靠近球按左键挥拍 · Shift 扣杀 / F 挑高球 · 网前 W+左键放小球 · 空挥可做假动作',
+      '左侧拖动移动 · 点「挥拍」发球/击球 · 按「冲刺」扣杀 · 靠近球并面向球才能打到'
+    );
     this.syncTop();
   }
 
@@ -1521,15 +1549,15 @@ class BadmintonGame extends FreeSportBase {
   syncTip() {
     const ui = this.ctx.ui;
     if (this.ballState === 'serve') {
-      ui.sportTip('按左键发球，把球打过网');
+      this.tip('按左键发球，把球打过网', '点「挥拍」发球，把球打过网');
     } else if (this.ballState === 'point') {
-      ui.sportTip('本球结束，准备下一球…');
+      this.tip('本球结束，准备下一球…');
     } else if (this.lastHitter === 'ai' && this.canPlayerHit()) {
-      ui.sportTip('球在击球范围内！按左键挥拍');
+      this.tip('球在击球范围内！按左键挥拍', '球在击球范围内！点「挥拍」击球');
     } else if (this.lastHitter === 'ai') {
-      ui.sportTip('跑到位再挥拍：靠近球、面向球、高度合适才能打到');
+      this.tip('跑到位再挥拍：靠近球、面向球、高度合适才能打到');
     } else {
-      ui.sportTip('球飞向对手半场，准备下一拍');
+      this.tip('球飞向对手半场，准备下一拍');
     }
   }
 

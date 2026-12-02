@@ -62,6 +62,7 @@ const sports = new SportsManager({
   ui,
   world,
   vibrate,
+  isTouch,
   onFinish: handleFinish
 });
 
@@ -142,6 +143,7 @@ function startExplore() {
   ui.hideSportUI();
   ui.showPause(false);
   ui.updateHud();
+  setActionLabel('explore');
   ui.toast('欢迎来到体育公园', 'good');
   requestLock();
 }
@@ -168,6 +170,7 @@ function startTraining(id) {
   ui.showSportHud(true);
   ui.setCountdown(null);
   sports.start(id);
+  setActionLabel(id);
   requestLock();
 }
 
@@ -219,6 +222,7 @@ function handleResultBack() {
   ui.showHud(true);
   ui.showSportHud(false);
   ui.updateHud();
+  setActionLabel('explore');
   snapCamera();
   requestLock();
 }
@@ -241,6 +245,7 @@ function handleResultRetry() {
   S.state.stamina = Math.max(S.state.stamina, 40);
   S.saveState();
   sports.start(lastResultSport);
+  setActionLabel(lastResultSport);
   requestLock();
 }
 
@@ -425,6 +430,14 @@ const knobEl = document.getElementById('touch-knob');
 // 自由摇杆状态：手指按在左半屏任意位置即以该点为圆心生成
 const stick = { id: null, ox: 0, oy: 0 };
 
+// 触屏动作按钮：根据项目动态改文案
+let actionBtn = null;
+const ACTION_LABELS = { explore: '训练', basketball: '投篮', football: '射门', badminton: '挥拍' };
+function setActionLabel(id) {
+  if (actionBtn) actionBtn.textContent = ACTION_LABELS[id] || '动作';
+}
+let lastActionHint = 0;
+
 function stickShow(x, y) {
   stick.ox = x;
   stick.oy = y;
@@ -502,42 +515,77 @@ if (isTouch && touchEl) {
   window.addEventListener('pointercancel', releasePointer);
   window.addEventListener('blur', stickEnd);
 
-  const actionEl = document.getElementById('touch-action');
-  if (actionEl) {
-    actionEl.addEventListener('pointerdown', (e) => {
+  // 统一的按压绑定：按住期间锁定指针，手指滑出按钮也不会丢事件
+  const bindPress = (el, handlers) => {
+    if (!el) return;
+    let pid = null;
+    let lastX = 0;
+    el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (pid !== null) return;
+      pid = e.pointerId;
+      lastX = e.clientX;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      el.classList.add('pressed');
+      vibrate(10);
+      if (handlers.down) handlers.down(e);
+    });
+    const finish = (e) => {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      el.classList.remove('pressed');
+      if (handlers.up) handlers.up(e);
+    };
+    // 监听 window，确保滑出按钮后松手也能正确结束
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    if (handlers.move) {
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        handlers.move(dx, e);
+      }, { passive: false });
+    }
+  };
+
+  const actionEl = document.getElementById('touch-action');
+  bindPress(actionEl, {
+    down: () => {
       if (mode === 'sport') sports.onMouseDown();
       else if (mode === 'explore' && activeZone) startTraining(activeZone.id);
-    });
-    actionEl.addEventListener('pointerup', (e) => {
-      e.preventDefault();
-      if (mode === 'sport') sports.onMouseUp();
-    });
-    actionEl.addEventListener('pointercancel', () => {
-      if (mode === 'sport') sports.onMouseUp();
-    });
-  }
+      else if (mode === 'explore' && performance.now() - lastActionHint > 1600) {
+        lastActionHint = performance.now();
+        ui.toast('走到球场边再点「训练」开始', 'warn');
+      }
+    },
+    up: () => { if (mode === 'sport') sports.onMouseUp(); },
+    // 按住「动作」时左右滑动：篮球/足球可调整方向与弧线
+    move: (dx) => { if (mode === 'sport' && !paused) sports.onMouseMove(dx, 0); }
+  });
 
   const sprintEl = document.getElementById('touch-sprint');
-  if (sprintEl) {
-    sprintEl.addEventListener('pointerdown', (e) => { e.preventDefault(); touchSprint = true; });
-    sprintEl.addEventListener('pointerup', () => { touchSprint = false; });
-    sprintEl.addEventListener('pointercancel', () => { touchSprint = false; });
-  }
+  bindPress(sprintEl, {
+    down: () => {
+      touchSprint = true;
+      // 篮球：按住冲刺键在篮下触发上篮/扣篮（等同端游 Shift）
+      if (mode === 'sport') sports.onKeyDown('ShiftLeft');
+    },
+    up: () => { touchSprint = false; }
+  });
 
   const ballEl = document.getElementById('touch-ball');
-  if (ballEl) {
-    ballEl.addEventListener('pointerdown', (e) => { e.preventDefault(); sports.onKeyDown('KeyR'); });
-  }
+  bindPress(ballEl, { down: () => sports.onKeyDown('KeyR') });
 
   const escEl = document.getElementById('touch-esc');
-  if (escEl) {
-    escEl.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+  bindPress(escEl, {
+    down: () => {
       if (mode === 'sport') exitTraining();
       else if (mode === 'explore') handleEscape();
-    });
-  }
+    }
+  });
+  actionBtn = actionEl;
 }
 
 /* ===================== 探索更新 ===================== */
