@@ -12,6 +12,8 @@ export class UI {
     this.selectedSport = null;
     this.handlers = {};
     this.lastPrompt = null;
+    this.lastToastMsg = '';
+    this.lastToastAt = -9999;
     this.cache();
   }
 
@@ -438,13 +440,34 @@ export class UI {
   /* ===================== 通知 ===================== */
 
   toast(msg, type = '') {
+    // 去重：短时间内相同提示不重复弹出
+    const now = performance.now();
+    if (msg === this.lastToastMsg && now - this.lastToastAt < 1600) return;
+    this.lastToastMsg = msg;
+    this.lastToastAt = now;
+
     const div = document.createElement('div');
     div.className = `toast ${type}`;
     div.textContent = msg;
     this.el.toasts.appendChild(div);
+    // 最多同时保留 3 条，超出时移除最早的
+    while (this.el.toasts.children.length > 3) {
+      this.el.toasts.firstElementChild.remove();
+    }
     setTimeout(() => {
       div.classList.add('out');
-      setTimeout(() => div.remove(), 320);
-    }, 2600);
+      setTimeout(() => div.remove(), 280);
+    }, 1700);
+
+    // 弹通知时暂时隐藏顶部操作提示，避免中间文字堆叠
+    this.toastCount = (this.toastCount || 0) + 1;
+    document.body.classList.add('toasting');
+    setTimeout(() => {
+      this.toastCount -= 1;
+      if (this.toastCount <= 0) {
+        this.toastCount = 0;
+        document.body.classList.remove('toasting');
+      }
+    }, 1900);
   }
 }

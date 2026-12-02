@@ -113,6 +113,7 @@ function handleStart() {
     ui.showSelect(true);
   } else {
     startExplore();
+    ui.toast('欢迎回来', 'good');
   }
 }
 
@@ -123,9 +124,6 @@ function handleSelect(id) {
   ui.showSelect(false);
   ui.toast(`已选择主修项目：${S.SPORTS[id].icon} ${S.SPORTS[id].name}`, 'quest');
   startExplore();
-  setTimeout(() => {
-    ui.toast('靠近球场按 E 开始训练，主线任务只是引导，随时可以自由练习', '');
-  }, 900);
 }
 
 function startExplore() {
@@ -144,7 +142,6 @@ function startExplore() {
   ui.showPause(false);
   ui.updateHud();
   setActionLabel('explore');
-  ui.toast('欢迎来到体育公园', 'good');
   requestLock();
 }
 
