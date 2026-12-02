@@ -35,6 +35,8 @@ export class Player {
     this.sprintBlend = 0;
     this.shootTimer = 0;
     this.kickTimer = 0;
+    this.swingTimer = 0;
+    this.racket = null;
     this.idleTime = Math.random() * 10;
     this.stepPhase = 0;
     this.speedNow = 0;
@@ -165,6 +167,42 @@ export class Player {
     this.kickTimer = 0.5;
   }
 
+  playSwing() {
+    this.swingTimer = 0.45;
+  }
+
+  attachRacket() {
+    if (this.racket) return;
+    const group = new THREE.Group();
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.8 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x35d6e8, roughness: 0.4, metalness: 0.3 });
+    const faceMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.18, side: THREE.DoubleSide
+    });
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 6), handleMat);
+    handle.position.y = -0.15;
+    group.add(handle);
+    const head = new THREE.Mesh(new THREE.CircleGeometry(0.14, 18), faceMat);
+    head.position.y = -0.44;
+    group.add(head);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 6, 18), frameMat);
+    frame.position.y = -0.44;
+    group.add(frame);
+    group.position.y = -0.234;
+    this.armR.userData.lowerPivot.add(group);
+    this.racket = group;
+  }
+
+  detachRacket() {
+    if (!this.racket) return;
+    this.armR.userData.lowerPivot.remove(this.racket);
+    this.racket.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    this.racket = null;
+  }
+
   /**
    * @param {number} dt
    * @param {{moveX:number, moveZ:number, sprint:boolean, locked?:boolean}} input
@@ -233,6 +271,7 @@ export class Player {
     this.idleTime += dt;
     this.shootTimer = Math.max(0, this.shootTimer - dt);
     this.kickTimer = Math.max(0, this.kickTimer - dt);
+    this.swingTimer = Math.max(0, this.swingTimer - dt);
 
     const moveTarget = THREE.MathUtils.clamp(speed / 5.4, 0, 1);
     this.moveBlend += (moveTarget - this.moveBlend) * Math.min(1, 10 * dt);
@@ -289,6 +328,17 @@ export class Player {
       armLX = 0.9 * k;
       armRX = -0.7 * k;
       bodyTilt = 0.16 * k;
+    }
+
+    // 挥拍动作覆盖
+    if (this.swingTimer > 0) {
+      const t = 1 - this.swingTimer / 0.45;
+      const k = Math.sin(t * Math.PI);
+      armRX = -2.15 * k;
+      lowerArmR = -0.55 * k;
+      armLX = 0.45 * k;
+      bodyTilt += 0.07 * k;
+      bodyY += 0.02 * k;
     }
 
     // 应用

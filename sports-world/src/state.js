@@ -1,7 +1,7 @@
 // 游戏状态、存档、技能成长与主线任务系统
 
 export const SAVE_KEY = 'sportsWorld_save_v1';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export const SPORTS = {
   basketball: {
@@ -9,28 +9,28 @@ export const SPORTS = {
     name: '篮球',
     icon: '🏀',
     color: '#ff8a2b',
-    desc: '控制力度与方向，把球送进篮筐。',
-    tip: '按住左键蓄力，力度落在绿色区域时手感最佳。'
+    desc: '在球场上自由运球、跑动，随时出手投篮。',
+    tip: 'WASD 移动，鼠标控制视角，按住左键蓄力投篮。'
   },
   football: {
     id: 'football',
     name: '足球',
     icon: '⚽',
     color: '#34d399',
-    desc: '瞄准球门死角，用力量骗过守门员。',
-    tip: '移动鼠标瞄准球门，按住左键蓄力，松开射门。'
+    desc: '带球跑动，瞄准球门，用力量与角度破门。',
+    tip: 'WASD 带球移动，鼠标瞄准，按住左键蓄力射门。'
   },
-  sprint: {
-    id: 'sprint',
-    name: '短跑',
-    icon: '🏃',
+  badminton: {
+    id: 'badminton',
+    name: '羽毛球',
+    icon: '🏸',
     color: '#35d6e8',
-    desc: '掌握步频节奏，挑战百米速度极限。',
-    tip: '发令后交替按 A / D 保持步频，体力越低速度越慢。'
+    desc: '与对手隔网对打，移动到位挥拍，先得 7 分获胜。',
+    tip: 'WASD 移动，球靠近时按左键挥拍，发球也按左键。'
   }
 };
 
-export const SPORT_IDS = ['basketball', 'football', 'sprint'];
+export const SPORT_IDS = ['basketball', 'football', 'badminton'];
 
 const TITLES = [
   '菜鸟', '运动新人', '业余爱好者', '体育特长生', '校队主力',
@@ -56,18 +56,18 @@ export const QUESTS = [
   {
     id: 'q_all',
     title: '全面发展',
-    desc: '篮球、足球、短跑各训练至少一次',
+    desc: '篮球、足球、羽毛球各训练至少一次',
     reward: { growth: 140, exp: 0 },
     check: (s) => SPORT_IDS.every((id) => s.skills[id].plays >= 1)
   },
   {
     id: 'q_challenge',
     title: '挑战自我',
-    desc: '单场篮球得到 12 分，或足球射进 3 球，或百米跑进 16 秒',
+    desc: '单场篮球得到 12 分，或足球射进 3 球，或羽毛球赢下一局',
     reward: { growth: 180, exp: 30 },
     check: (s) => s.stats.bestBasketball >= 12
       || s.stats.bestFootball >= 3
-      || (s.skills.sprint.bestTime > 0 && s.skills.sprint.bestTime < 16)
+      || s.skills.badminton.wins >= 1
   },
   {
     id: 'q_master',
@@ -90,7 +90,7 @@ function defaultSkills() {
   return {
     basketball: { level: 1, exp: 0, plays: 0, totalScore: 0 },
     football: { level: 1, exp: 0, plays: 0, totalGoals: 0 },
-    sprint: { level: 1, exp: 0, plays: 0, bestTime: 0 }
+    badminton: { level: 1, exp: 0, plays: 0, wins: 0 }
   };
 }
 
@@ -129,7 +129,7 @@ export function loadState() {
     state.skills = { ...fresh.skills, ...(data.skills || {}) };
     state.stats = { ...fresh.stats, ...(data.stats || {}) };
     state.quest = { ...fresh.quest, ...(data.quest || {}) };
-    if (!state.mainSport) state.mainSport = null;
+    if (!state.mainSport || !SPORTS[state.mainSport]) state.mainSport = null;
     return true;
   } catch (e) {
     console.warn('[sports] 存档读取失败，已忽略', e);
@@ -252,9 +252,8 @@ export function recordTraining(id, data = {}) {
   } else if (id === 'football') {
     sk.totalGoals += data.goals || 0;
     state.stats.bestFootball = Math.max(state.stats.bestFootball, data.goals || 0);
-  } else if (id === 'sprint') {
-    const t = data.time || 0;
-    if (t > 0 && (sk.bestTime === 0 || t < sk.bestTime)) sk.bestTime = t;
+  } else if (id === 'badminton') {
+    if (data.won) sk.wins += 1;
   }
   saveState();
 }

@@ -129,7 +129,7 @@ function startTraining(id) {
   returnPos = { x: player.position.x, z: player.position.z, facing: player.facing };
   mode = 'sport';
   activeZone = null;
-  player.locked = true;
+  player.locked = false;
   ui.setPrompt(null);
   ui.showHud(false);
   ui.showSportHud(true);
@@ -189,17 +189,7 @@ function handleResultBack() {
 
 function exitTraining() {
   if (mode !== 'sport') return;
-  sports.stop();
-  ui.hideSportUI();
-  ui.showSportHud(false);
-  mode = 'explore';
-  player.locked = false;
-  if (returnPos) player.teleport(returnPos.x, returnPos.z, returnPos.facing);
-  else player.teleport(0, 8, Math.PI);
-  ui.showHud(true);
-  ui.updateHud();
-  snapCamera();
-  ui.toast('已退出训练，训练进度未保存', 'warn');
+  sports.endTraining();
 }
 
 /* ===================== 暂停与面板 ===================== */
@@ -313,9 +303,12 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.repeat) {
-    if (mode === 'explore') keys[e.code] = true;
+    keys[e.code] = true;
+    if (mode === 'sport' && !paused) sports.onKeyDown(e.code);
     return;
   }
+
+  keys[e.code] = true;
 
   if (mode === 'sport' && !paused) {
     sports.onKeyDown(e.code);
@@ -323,8 +316,6 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (mode !== 'explore' || paused) return;
-
-  keys[e.code] = true;
 
   if (e.code === 'KeyE' && activeZone) {
     startTraining(activeZone.id);
@@ -439,7 +430,11 @@ function loop() {
     if (mode === 'explore') {
       updateExplore(dt);
     } else if (mode === 'sport') {
-      sports.update(dt);
+      sports.update(dt, {
+        forward: (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0),
+        right: (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0),
+        sprint: !!(keys['ShiftLeft'] || keys['ShiftRight'])
+      });
     }
     world.update(dt);
   }
@@ -454,7 +449,7 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-loop();
-
 // 首次相机对准
 snapCamera();
+
+loop();

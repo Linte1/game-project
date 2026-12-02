@@ -162,7 +162,6 @@ export class UI {
   hideSportUI() {
     this.el.sportHud.classList.add('hidden');
     this.el.powerWrap.classList.add('hidden');
-    this.el.sprintHud.classList.add('hidden');
     this.el.countdown.classList.add('hidden');
     this.el.aimReticle.classList.add('hidden');
   }
@@ -217,8 +216,8 @@ export class UI {
       const sp = SPORTS[id];
       const pr = skillProgress(id);
       const isMain = state.mainSport === id;
-      const best = id === 'sprint'
-        ? (state.skills.sprint.bestTime ? `${state.skills.sprint.bestTime.toFixed(2)} 秒` : '暂无记录')
+      const best = id === 'badminton'
+        ? (state.skills.badminton.wins ? `胜场 ${state.skills.badminton.wins}` : '暂无胜场')
         : id === 'basketball'
           ? `单场最高 ${state.stats.bestBasketball} 分`
           : `单场最多 ${state.stats.bestFootball} 球`;
@@ -341,9 +340,14 @@ export class UI {
     g.fillRect(px(LAYOUT.football.center.x - 13), pz(LAYOUT.football.center.z - 20),
       26 * scale, 40 * scale);
 
-    // 跑道
-    g.fillStyle = 'rgba(248,113,113,0.55)';
-    g.fillRect(px(-53), pz(44), 110 * scale, 12 * scale);
+    // 羽毛球场
+    g.fillStyle = 'rgba(52,211,153,0.55)';
+    g.fillRect(
+      px(LAYOUT.badminton.center.x - LAYOUT.badminton.length / 2),
+      pz(LAYOUT.badminton.center.z - LAYOUT.badminton.width / 2),
+      LAYOUT.badminton.length * scale,
+      LAYOUT.badminton.width * scale
+    );
 
     // 教练
     if (npcPos) {
@@ -397,30 +401,13 @@ export class UI {
     }
   }
 
-  showSprintHud(show) {
-    this.el.sprintHud.classList.toggle('hidden', !show);
-  }
+  showSprintHud() {}
 
-  setCadence(value, nextKey) {
-    this.el.cadenceFill.style.width = `${Math.max(0, Math.min(1, value)) * 100}%`;
-    this.el.keyA.classList.toggle('active', nextKey === 'a');
-    this.el.keyD.classList.toggle('active', nextKey === 'd');
-  }
+  setCadence() {}
 
-  flashCadenceKey(key, wrong = false) {
-    const el = key === 'a' ? this.el.keyA : this.el.keyD;
-    el.classList.remove('hit');
-    void el.offsetWidth;
-    el.classList.add('hit');
-    if (wrong) {
-      el.style.borderColor = '#f2555a';
-      setTimeout(() => { el.style.borderColor = ''; }, 180);
-    }
-  }
+  flashCadenceKey() {}
 
-  setSprintDist(m) {
-    this.el.sprintDist.textContent = String(Math.floor(m));
-  }
+  setSprintDist() {}
 
   setCountdown(text) {
     const el = this.el.countdown;

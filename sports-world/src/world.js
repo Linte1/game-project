@@ -10,6 +10,8 @@ export const LAYOUT = {
     length: 28,
     hoop: new THREE.Vector3(-50, 3.05, -52.45),
     backboardZ: -52.9,
+    hoopSouth: new THREE.Vector3(-50, 3.05, -27.38),
+    backboardZSouth: -27.1,
     rimRadius: 0.23,
     trainSpot: new THREE.Vector3(-50, 0, -45.7),
     zoneRadius: 17
@@ -26,13 +28,13 @@ export const LAYOUT = {
     gkZ: -58.2,
     zoneRadius: 20
   },
-  sprint: {
-    startX: -48,
-    endX: 52,
-    z: 50,
-    lanes: 6,
-    laneWidth: 2,
-    zoneRadius: 11
+  badminton: {
+    center: new THREE.Vector3(2, 0, 50),
+    width: 6.1,
+    length: 13.4,
+    netX: 2,
+    netHeight: 1.55,
+    zoneRadius: 12
   }
 };
 
@@ -202,54 +204,6 @@ function footballTexture() {
       // 角弧
       g.beginPath(); g.arc(pad, endY, 1.2 * s, 0, Math.PI * 2); g.stroke();
       g.beginPath(); g.arc(W - pad, endY, 1.2 * s, 0, Math.PI * 2); g.stroke();
-    }
-  });
-}
-
-/** 田径跑道 110m x 12m，6 条分道 */
-function trackTexture() {
-  return makeCanvasTexture(2048, 224, (g, W, H) => {
-    const s = W / 110;
-    const laneH = H / 6;
-
-    g.fillStyle = '#a83a2f';
-    g.fillRect(0, 0, W, H);
-
-    // 跑道颗粒感
-    for (let i = 0; i < 9000; i += 1) {
-      const x = Math.random() * W;
-      const y = Math.random() * H;
-      g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
-      g.fillRect(x, y, 2, 2);
-    }
-
-    g.strokeStyle = 'rgba(255,255,255,0.85)';
-    g.lineWidth = 3;
-    for (let i = 0; i <= 6; i += 1) {
-      const y = i * laneH;
-      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
-    }
-
-    // 起点（世界 x=-48 -> 纹理 x=(−48+53)/110*W）
-    const startPx = ((LAYOUT.sprint.startX + 53) / 110) * W;
-    const endPx = ((LAYOUT.sprint.endX + 53) / 110) * W;
-    g.fillStyle = 'rgba(255,255,255,0.95)';
-    g.fillRect(startPx - 4, 0, 8, H);
-    g.fillRect(endPx - 4, 0, 8, H);
-
-    // 起跑标记
-    g.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let lane = 0; lane < 6; lane += 1) {
-      g.fillRect(startPx - 18, lane * laneH + laneH * 0.3, 14, laneH * 0.4);
-      g.fillRect(endPx + 6, lane * laneH + laneH * 0.3, 14, laneH * 0.4);
-    }
-
-    // 终点格纹
-    g.fillStyle = 'rgba(255,255,255,0.75)';
-    for (let lane = 0; lane < 6; lane += 1) {
-      for (let k = 0; k < 2; k += 1) {
-        g.fillRect(endPx - 2, lane * laneH + laneH * 0.5 * k, 4, laneH * 0.5);
-      }
     }
   });
 }
@@ -436,7 +390,6 @@ export class World {
   constructor(scene) {
     this.scene = scene;
     this.clouds = [];
-    this.flags = [];
     this.zones = [];
     this.npcs = [];
     this.clock = 0;
@@ -447,7 +400,7 @@ export class World {
     this.buildPlaza();
     this.buildBasketball();
     this.buildFootball();
-    this.buildSprint();
+    this.buildBadminton();
     this.buildDecor();
     this.buildNpc();
   }
@@ -650,58 +603,106 @@ export class World {
     });
   }
 
-  buildSprint() {
-    const L = LAYOUT.sprint;
-    const track = new THREE.Mesh(
-      new THREE.PlaneGeometry(110, 12),
-      new THREE.MeshStandardMaterial({ map: trackTexture(), roughness: 0.95 })
-    );
-    track.rotation.x = -Math.PI / 2;
-    track.position.set(2, 0.05, L.z);
-    track.receiveShadow = true;
-    this.scene.add(track);
-
-    // 跑道两侧草坪边
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x2f6b2c, roughness: 0.95 });
-    [-1, 1].forEach((s) => {
-      const edge = new THREE.Mesh(new THREE.PlaneGeometry(110, 1.5), edgeMat);
-      edge.rotation.x = -Math.PI / 2;
-      edge.position.set(2, 0.045, L.z + s * 6.75);
-      this.scene.add(edge);
+  buildBadminton() {
+    const L = LAYOUT.badminton;
+    const courtTex = makeCanvasTexture(1024, 466, (g, W, H) => {
+      g.fillStyle = '#2d7f5e';
+      g.fillRect(0, 0, W, H);
+      const sm = W / 13.4;
+      const pad = 0.45 * sm;
+      g.strokeStyle = 'rgba(255,255,255,0.92)';
+      g.lineWidth = 4;
+      g.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+      // 中央球网线
+      g.beginPath(); g.moveTo(W / 2, pad); g.lineTo(W / 2, H - pad); g.stroke();
+      // 前发球线
+      const ss = 1.98 * sm;
+      g.beginPath(); g.moveTo(W / 2 - ss, pad); g.lineTo(W / 2 - ss, H - pad); g.stroke();
+      g.beginPath(); g.moveTo(W / 2 + ss, pad); g.lineTo(W / 2 + ss, H - pad); g.stroke();
+      // 双打后发球线
+      const bs = 0.76 * sm;
+      g.beginPath(); g.moveTo(pad + bs, pad); g.lineTo(pad + bs, H - pad); g.stroke();
+      g.beginPath(); g.moveTo(W - pad - bs, pad); g.lineTo(W - pad - bs, H - pad); g.stroke();
+      // 中线
+      g.beginPath(); g.moveTo(pad, H / 2); g.lineTo(W - pad, H / 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.8)';
+      g.beginPath(); g.arc(W / 2, H / 2, 3, 0, Math.PI * 2); g.fill();
     });
 
-    // 看台
-    makeStand(this.scene, 0, L.z + 10, Math.PI, 40, 3);
+    const court = new THREE.Mesh(
+      new THREE.PlaneGeometry(L.length, L.width),
+      new THREE.MeshStandardMaterial({ map: courtTex, roughness: 0.92 })
+    );
+    court.rotation.x = -Math.PI / 2;
+    court.position.set(L.center.x, 0.05, L.center.z);
+    court.receiveShadow = true;
+    this.scene.add(court);
 
-    const sign = textSprite('🏃 百米跑道', { scale: 5.2 });
-    sign.position.set(-42, 4.6, L.z - 7);
+    // 场外缓冲区
+    const pad = new THREE.Mesh(
+      new THREE.PlaneGeometry(L.length + 8, L.width + 7),
+      new THREE.MeshStandardMaterial({ color: 0x2e6b4f, roughness: 0.95 })
+    );
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(L.center.x, 0.03, L.center.z);
+    pad.receiveShadow = true;
+    this.scene.add(pad);
+
+    // 网柱
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xdfe7f2, roughness: 0.45, metalness: 0.3 });
+    const postGeo = new THREE.CylinderGeometry(0.06, 0.06, L.netHeight + 0.15, 8);
+    [-1, 1].forEach((side) => {
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(L.netX, (L.netHeight + 0.15) / 2, L.center.z + side * (L.width / 2 + 0.25));
+      post.castShadow = true;
+      this.scene.add(post);
+    });
+
+    // 网面
+    const netTex = makeCanvasTexture(256, 128, (g, W, H) => {
+      g.clearRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.lineWidth = 1.5;
+      for (let x = 0; x <= W; x += 12) {
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+      }
+      for (let y = 0; y <= H; y += 12) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+      }
+    });
+    netTex.wrapS = THREE.RepeatWrapping;
+    netTex.wrapT = THREE.RepeatWrapping;
+    netTex.repeat.set(6, 1.5);
+
+    const net = new THREE.Mesh(
+      new THREE.PlaneGeometry(L.width, 0.75),
+      new THREE.MeshBasicMaterial({
+        map: netTex, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false
+      })
+    );
+    net.rotation.y = Math.PI / 2;
+    net.position.set(L.netX, 1.15, L.center.z);
+    this.scene.add(net);
+
+    const tape = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 0.07, L.width),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
+    );
+    tape.position.set(L.netX, L.netHeight, L.center.z);
+    this.scene.add(tape);
+
+    makeStand(this.scene, L.center.x, L.center.z + L.width / 2 + 9, Math.PI, 26, 3);
+
+    const sign = textSprite('🏸 羽毛球场', { scale: 5.2 });
+    sign.position.set(L.center.x - 9.5, 4.6, L.center.z - 3.5);
     this.scene.add(sign);
 
-    // 起终点旗
-    [L.startX, L.endX].forEach((x, i) => {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.07, 3.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.5 })
-      );
-      pole.position.set(x, 1.6, L.z - 6.4);
-      this.scene.add(pole);
-      const flag = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.1, 0.7),
-        new THREE.MeshStandardMaterial({
-          color: i === 0 ? 0x35d6e8 : 0xff8a2b, side: THREE.DoubleSide, roughness: 0.7
-        })
-      );
-      flag.position.set(x + 0.58, 2.85, L.z - 6.4);
-      this.scene.add(flag);
-      this.flags.push(flag);
-    });
-
     this.zones.push({
-      id: 'sprint',
-      x: 2,
-      z: L.z,
-      radius: L.zoneRadius + 6,
-      label: '百米短跑'
+      id: 'badminton',
+      x: L.center.x,
+      z: L.center.z,
+      radius: L.zoneRadius,
+      label: '羽毛球对打'
     });
   }
 
@@ -794,9 +795,7 @@ export class World {
       c.obj.position.x += c.speed * dt;
       if (c.obj.position.x > 130) c.obj.position.x = -130;
     });
-    this.flags.forEach((f, i) => {
-      f.rotation.y = Math.sin(this.clock * 1.6 + i) * 0.28;
-    });
+
     if (this.orb) {
       this.orb.rotation.y += dt * 0.5;
       this.orb.position.y = 1.7 + Math.sin(this.clock * 1.2) * 0.12;
