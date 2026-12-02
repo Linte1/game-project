@@ -40,6 +40,7 @@ export class Player {
     this.idleTime = Math.random() * 10;
     this.stepPhase = 0;
     this.speedNow = 0;
+    this.dribble = false;
 
     this.build();
   }
@@ -253,6 +254,7 @@ export class Player {
     this.body.rotation.y = this.facing;
 
     this.speedNow = planarSpeed;
+    this.dribble = !!input.dribble;
     this.updateAnimation(dt, planarSpeed, targetSpeed);
 
     // 脚步声
@@ -303,6 +305,16 @@ export class Player {
 
     // 跑步时上下起伏
     bodyY += Math.abs(Math.sin(this.animTime * 2)) * 0.045 * b;
+
+    // 运球：右手持续拍球
+    if (this.dribble) {
+      const beat = Math.sin(performance.now() / 1000 * 9);
+      armRX = 0.5 + beat * 0.42;
+      lowerArmR = -0.75 + beat * 0.3;
+      armLX = -0.12;
+      lowerArmL = -0.2;
+      bodyTilt += 0.04 + Math.abs(beat) * 0.03;
+    }
 
     // 投篮动作覆盖
     if (this.shootTimer > 0) {

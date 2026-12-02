@@ -229,6 +229,10 @@ export class UI {
         : id === 'basketball'
           ? `单场最高 ${state.stats.bestBasketball} 分`
           : `单场最多 ${state.stats.bestFootball} 球`;
+      const recs = (state.records && state.records[id]) || [];
+      const rankHtml = recs.length
+        ? `<div class="si-rank">排行榜：${recs.slice(0, 3).map((r, i) => `${i + 1}. ${r.v}`).join('　')}</div>`
+        : '';
       return `
         <div class="skill-item ${isMain ? 'main' : ''}">
           <div class="si-icon">${sp.icon}</div>
@@ -241,6 +245,7 @@ export class UI {
             <div class="si-desc">${sp.desc} · ${best}</div>
             <div class="si-bar"><div style="width:${(pr.ratio * 100).toFixed(1)}%"></div></div>
             <div class="si-num">熟练度 ${pr.exp} / ${pr.need}</div>
+            ${rankHtml}
           </div>
         </div>`;
     }).join('');

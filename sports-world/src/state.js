@@ -25,7 +25,7 @@ export const SPORTS = {
     name: '羽毛球',
     icon: '🏸',
     color: '#35d6e8',
-    desc: '与对手隔网对打，移动到位挥拍，先得 7 分获胜。',
+    desc: '与对手隔网对打，移动到位挥拍，先得 11 分获胜。',
     tip: 'WASD 移动，球靠近时按左键挥拍，发球也按左键。'
   }
 };
@@ -107,6 +107,8 @@ function defaultState() {
       bestFootball: 0,
       questsDone: 0
     },
+    // 本地排行榜：每个项目保留前 5 条最佳成绩
+    records: { basketball: [], football: [], badminton: [] },
     quest: { index: 0, done: [] }
   };
 }
@@ -128,6 +130,7 @@ export function loadState() {
     Object.assign(state, fresh, data);
     state.skills = { ...fresh.skills, ...(data.skills || {}) };
     state.stats = { ...fresh.stats, ...(data.stats || {}) };
+    state.records = { ...fresh.records, ...(data.records || {}) };
     state.quest = { ...fresh.quest, ...(data.quest || {}) };
     if (!state.mainSport || !SPORTS[state.mainSport]) state.mainSport = null;
     return true;
@@ -241,6 +244,16 @@ export function regenStamina(dt, rate = 8) {
 
 /* ---------------- 训练记录 ---------------- */
 
+/** 写入本地排行榜（每项保留前 5） */
+export function addRecord(id, value) {
+  if (!id || !state.records || !state.records[id] || !(value > 0)) return;
+  const list = state.records[id];
+  list.push({ v: Math.round(value), d: Date.now() });
+  list.sort((a, b) => b.v - a.v);
+  if (list.length > 5) list.length = 5;
+  saveState();
+}
+
 export function recordTraining(id, data = {}) {
   state.stats.trainings += 1;
   const sk = state.skills[id];
@@ -249,11 +262,14 @@ export function recordTraining(id, data = {}) {
   if (id === 'basketball') {
     sk.totalScore += data.score || 0;
     state.stats.bestBasketball = Math.max(state.stats.bestBasketball, data.score || 0);
+    addRecord(id, data.score || 0);
   } else if (id === 'football') {
     sk.totalGoals += data.goals || 0;
     state.stats.bestFootball = Math.max(state.stats.bestFootball, data.goals || 0);
+    addRecord(id, data.goals || 0);
   } else if (id === 'badminton') {
     if (data.won) sk.wins += 1;
+    addRecord(id, data.score || 0);
   }
   saveState();
 }

@@ -2,6 +2,9 @@
 
 let ctx = null;
 let master = null;
+let musicGain = null;
+let musicTimer = null;
+let musicStep = 0;
 
 export function initAudio() {
   if (!ctx) {
@@ -11,14 +14,45 @@ export function initAudio() {
     master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
+    // 背景音乐单独走一条总线，方便暂停时压低音量
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.45;
+    musicGain.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
+}
+
+// 缓慢的五声音阶循环，作为体育公园的背景音乐
+const MUSIC_LEAD = [523.25, 659.25, 783.99, 659.25, 587.33, 440.0, 523.25, 587.33];
+const MUSIC_BASS = [130.81, 130.81, 146.83, 146.83, 110.0, 110.0, 130.81, 130.81];
+
+export function startMusic() {
+  if (!ctx || musicTimer) return;
+  musicTimer = setInterval(() => {
+    if (!ctx || ctx.state !== 'running' || document.hidden) return;
+    const lead = MUSIC_LEAD[musicStep % MUSIC_LEAD.length];
+    const bass = MUSIC_BASS[musicStep % MUSIC_BASS.length];
+    tone(lead, 0.42, { type: 'sine', gain: 0.05, dest: musicGain });
+    if (musicStep % 2 === 0) tone(bass, 0.6, { type: 'triangle', gain: 0.05, dest: musicGain });
+    musicStep += 1;
+  }, 430);
+}
+
+export function stopMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+}
+
+/** 暂停/打开面板时压低音乐音量 */
+export function setMusicDucked(ducked) {
+  if (!musicGain || !ctx) return;
+  musicGain.gain.setTargetAtTime(ducked ? 0.12 : 0.45, ctx.currentTime, 0.15);
 }
 
 function tone(freq, dur, opts = {}) {
   if (!ctx) return;
   const {
-    type = 'sine', gain = 0.12, delay = 0, freqEnd = null, attack = 0.005
+    type = 'sine', gain = 0.12, delay = 0, freqEnd = null, attack = 0.005, dest = master
   } = opts;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
@@ -29,7 +63,7 @@ function tone(freq, dur, opts = {}) {
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.linearRampToValueAtTime(gain, t0 + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(g).connect(master);
+  osc.connect(g).connect(dest || master);
   osc.start(t0);
   osc.stop(t0 + dur + 0.02);
 }
@@ -72,6 +106,14 @@ export const sfx = {
   miss() {
     tone(240, 0.16, { type: 'sawtooth', gain: 0.07, freqEnd: 150 });
     noise(0.12, { gain: 0.08, freq: 500 });
+  },
+  /** 看台欢呼：白噪声浪潮 + 上扬音阶 */
+  cheer() {
+    noise(0.85, { gain: 0.06, freq: 720, q: 0.35 });
+    noise(0.65, { gain: 0.05, freq: 1300, q: 0.5, delay: 0.14 });
+    [523, 659, 784, 988].forEach((f, i) => {
+      tone(f, 0.3, { type: 'triangle', gain: 0.045, delay: 0.08 + i * 0.07 });
+    });
   },
   bounce() {
     tone(120, 0.09, { type: 'sine', gain: 0.1, freqEnd: 70 });

@@ -6,7 +6,7 @@ import { Player } from './player.js';
 import { UI } from './ui.js';
 import { SportsManager } from './sports.js';
 import * as S from './state.js';
-import { initAudio, sfx } from './audio.js';
+import { initAudio, sfx, startMusic, setMusicDucked } from './audio.js';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
@@ -79,6 +79,7 @@ if (S.hasProgress()) {
 
 function handleStart() {
   initAudio();
+  startMusic();
   ui.showStart(false);
   if (!S.state.mainSport) {
     ui.showSelect(true);
@@ -170,6 +171,8 @@ function handleFinish(result) {
   });
 
   if (afterLevel > beforeLevel) sfx.levelup();
+  const unlock = unlockHint(result.sportId, afterLevel);
+  if (unlock) setTimeout(() => ui.toast(unlock, 'quest'), 900);
   quests.forEach((q, i) => {
     setTimeout(() => ui.toast(`主线任务完成：${q.title}`, 'quest'), 600 + i * 500);
     setTimeout(() => sfx.quest(), 650 + i * 500);
@@ -220,6 +223,7 @@ function openPause() {
   if (paused) return;
   paused = true;
   pauseOpenedAt = performance.now();
+  setMusicDucked(true);
   ui.showPause(true);
   ui.setPrompt(null);
   if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -228,6 +232,7 @@ function openPause() {
 function closePause() {
   paused = false;
   pauseOpenedAt = -9999;
+  setMusicDucked(false);
   ui.showPause(false);
   requestLock();
 }
@@ -236,6 +241,7 @@ function openPanel(name) {
   if (mode !== 'explore') return;
   paused = true;
   pauseOpenedAt = performance.now();
+  setMusicDucked(true);
   ui.showPanel(name);
   if (document.pointerLockElement === canvas) document.exitPointerLock();
 }
@@ -243,8 +249,17 @@ function openPanel(name) {
 function closePanel() {
   paused = false;
   pauseOpenedAt = -9999;
+  setMusicDucked(false);
   ui.hidePanels();
   requestLock();
+}
+
+/** 技能等级达到阈值时提示解锁的新动作 */
+function unlockHint(id, level) {
+  if (id === 'football' && level === 2) return '解锁动作：弧线球（蓄力时左右摆动鼠标）';
+  if (id === 'basketball' && level === 3) return '解锁动作：扣篮（靠近篮下按 Shift）';
+  if (id === 'badminton' && level === 3) return '解锁战术：网前小球与假动作';
+  return '';
 }
 
 function handleEscape() {
@@ -603,6 +618,10 @@ function loop() {
       });
     }
     world.update(dt);
+    if (world.weatherChanged) {
+      world.weatherChanged = false;
+      ui.toast(world.raining ? '下雨了，球速会变慢，注意手感' : '雨停了，天气放晴', world.raining ? 'warn' : 'good');
+    }
   }
 
   if (mode === 'explore' && !paused) {
@@ -637,3 +656,4 @@ function loop() {
 snapCamera();
 
 loop();
+

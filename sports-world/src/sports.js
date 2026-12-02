@@ -175,7 +175,7 @@ class FreeSportBase {
     const sprint = !!input.sprint && len > 0.1 && state.stamina > 2;
     if (sprint) spendStamina(8.5 * dt);
     else if (len < 0.1) regenStamina(dt, 4);
-    this.ctx.player.update(dt, { moveX: mx, moveZ: mz, sprint });
+    this.ctx.player.update(dt, { moveX: mx, moveZ: mz, sprint, dribble: !!input.dribble });
     return { mx, mz, len, sprint };
   }
 
@@ -332,6 +332,8 @@ class BasketballGame extends FreeSportBase {
     this.perfect = { start: 0.3, end: 0.45 };
     this.dribblePhase = 0;
     this.netShake = 0;
+    this.layup = null;
+    this.layupCd = 0;
 
     // 投篮轨迹预览（虚线）
     this.aimCount = 26;
@@ -362,10 +364,16 @@ class BasketballGame extends FreeSportBase {
 
   syncTop() {
     const rate = this.shots ? Math.round((this.made / this.shots) * 100) : 0;
+    let zone = '';
+    if (this.ballState === 'held') {
+      const p = this.ctx.player.position;
+      const hoop = this.pickHoop(new THREE.Vector3(p.x, 1.9, p.z));
+      if (hoop) zone = Math.hypot(p.x - hoop.x, p.z - hoop.z) >= 6.75 ? ' · 三分线外' : ' · 三分线内';
+    }
     this.ctx.ui.sportTop({
       icon: '🏀',
       name: '篮球自由训练',
-      sub: `命中 ${this.made} / ${this.shots}（${rate}%）· ${this.streak > 0 ? `连中 ${this.streak}` : '自由练习'}`,
+      sub: `命中 ${this.made} / ${this.shots}（${rate}%）· ${this.streak > 0 ? `连中 ${this.streak}` : '自由练习'}${zone}`,
       score: String(this.score),
       scoreLabel: '分'
     });
@@ -389,6 +397,86 @@ class BasketballGame extends FreeSportBase {
 
   onKeyDown(code) {
     if (code === 'KeyR') this.giveBall('已呼叫篮球回到手中');
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') this.tryLayup();
+  }
+
+  /** 篮下上篮 / 高等级扣篮 */
+  tryLayup() {
+    if (this.ballState !== 'held' || this.charging || this.layup || this.layupCd > 0) return;
+    const p = this.ctx.player.position;
+    let best = null;
+    let bestD = 3.6;
+    this.hoops.forEach((h) => {
+      const d = Math.hypot(p.x - h.x, p.z - h.z);
+      if (d < bestD) { bestD = d; best = h; }
+    });
+    if (!best) {
+      this.ctx.ui.toast('靠近篮筐再按 Shift 上篮', 'warn');
+      return;
+    }
+    if (state.stamina < 4) {
+      this.ctx.ui.toast('体力不足，先休息一下', 'warn');
+      return;
+    }
+    const level = state.skills.basketball.level;
+    const dunk = level >= 3 && bestD < 2.5;
+    this.charging = false;
+    this.aimLine.visible = false;
+    this.ctx.ui.showPower(false);
+    this.ctx.ui.setPower(0, null, null);
+    this.targetHoop = best;
+    this.ctx.player.facing = Math.atan2(best.x - p.x, best.z - p.z);
+    this.ctx.player.body.rotation.y = this.ctx.player.facing;
+    this.ctx.player.playShoot();
+    this.ctx.player.jump();
+    this.layup = {
+      hoop: best,
+      from: this.ball.position.clone(),
+      t: 0,
+      dur: dunk ? 0.5 : 0.42,
+      dunk,
+      success: Math.random() < (dunk ? 0.94 : clamp(0.72 + level * 0.02, 0.72, 0.95))
+    };
+    this.ballState = 'layup';
+    this.shots += 1;
+    spendStamina(dunk ? 7 : 4);
+    sfx.whoosh();
+    this.ctx.ui.toast(dunk ? '扣篮！' : '上篮！', '');
+    this.syncTip();
+  }
+
+  /** 上篮/扣篮的球体轨迹 */
+  stepLayup(dt) {
+    const L = this.layup;
+    if (!L) return;
+    L.t += dt;
+    const k = Math.min(1, L.t / L.dur);
+    const h = L.hoop;
+    const x = lerp(L.from.x, h.x, k);
+    const z = lerp(L.from.z, h.z, k);
+    const y = lerp(L.from.y, h.y + 0.08, k) + Math.sin(k * Math.PI) * (L.dunk ? 0.85 : 0.4);
+    this.ball.position.set(x, y, z);
+    this.ball.rotation.x += dt * 7;
+    if (k < 1) return;
+    this.layup = null;
+    this.layupCd = 0.9;
+    if (L.success) {
+      this.points = 2;
+      this.pendingLabel = L.dunk ? '扣篮得分！' : '上篮得分！';
+      this.netShake = 0.7;
+      this.onScored();
+      this.ballState = 'loose';
+      this.ball.position.set(h.x + rand(-0.2, 0.2), 1.2, h.z + rand(0.1, 0.4));
+      this.ballVel.set(0, -0.6, 0);
+    } else {
+      this.ballVel.set(rand(-1.4, 1.4), 2.1, rand(-0.8, 0.8));
+      this.ball.position.set(h.x + rand(-0.35, 0.35), h.y - 0.05, h.z + rand(-0.2, 0.35));
+      this.ballState = 'loose';
+      sfx.miss();
+      this.ctx.ui.toast('上篮不中，球弹了出来', 'warn');
+    }
+    this.syncTip();
+    this.syncTop();
   }
 
   giveBall(msg) {
@@ -492,7 +580,8 @@ class BasketballGame extends FreeSportBase {
   syncTip() {
     const ui = this.ctx.ui;
     if (this.ballState === 'held') {
-      ui.sportTip('WASD 移动 · 按住左键蓄力投篮 · 力度落在绿区最佳 · R 要球');
+      const level = state.skills.basketball.level;
+      ui.sportTip(`WASD 移动 · 按住左键蓄力投篮 · 靠近篮下按 Shift 上篮${level >= 3 ? ' / 扣篮' : '（Lv.3 解锁扣篮）'} · R 要球`);
       ui.showPower(true);
     } else if (this.ballState === 'flying') {
       ui.sportTip('球已出手，看看这一球的结果…');
@@ -504,7 +593,17 @@ class BasketballGame extends FreeSportBase {
   }
 
   update(dt, input) {
-    this.movePlayer(dt, input);
+    const inp = input || {};
+    this.layupCd = Math.max(0, this.layupCd - dt);
+    this.movePlayer(dt, { ...inp, dribble: this.ballState === 'held' && !this.charging });
+
+    if (this.ballState === 'layup') {
+      this.stepLayup(dt);
+      this.updateNetShake(dt);
+      this.updateCamera(dt);
+      this.syncTop();
+      return;
+    }
 
     if (this.ballState === 'held') {
       if (this.charging) {
@@ -728,16 +827,21 @@ class BasketballGame extends FreeSportBase {
   }
 
   onScored() {
-    this.score += this.points;
     this.made += 1;
     this.streak += 1;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
+    // 连中 3 球起给额外奖励分，连中越多奖励越高（上限 +3）
+    const bonus = this.streak >= 3 ? Math.min(3, Math.floor(this.streak / 3)) : 0;
+    this.score += this.points + bonus;
     this.netShake = 0.7;
     this.addShake(0.5);
     const h = this.targetHoop || this.hoops[0];
     this.spawnBurst(new THREE.Vector3(h.x, Math.max(2.6, h.y - 0.2), h.z), 0xffd08a, 24, 5.2);
     sfx.score();
-    this.ctx.ui.toast(this.points === 3 ? '三分命中！ +3' : '进球！ +2', 'good');
+    sfx.cheer();
+    const label = this.pendingLabel || (this.points === 3 ? '三分命中！' : '进球！');
+    this.pendingLabel = null;
+    this.ctx.ui.toast(`${label} +${this.points}${bonus ? ` · 连中奖励 +${bonus}` : ''}`, 'good');
     this.syncTop();
   }
 
@@ -780,23 +884,27 @@ class FootballGame extends FreeSportBase {
     const L = LAYOUT.football;
     this.goals = [
       { x: L.goalX, z: L.goalZ, dir: -1, keeper: true },
-      { x: L.goalX, z: L.center.z + L.length / 2 - 0.2, dir: 1, keeper: false }
+      { x: L.goalX, z: L.center.z + L.length / 2 - 0.2, dir: 1, keeper: true }
     ];
     this.bounds = { x1: 37, x2: 63, z1: -60, z2: -20 };
     this.goalWidth = L.goalWidth;
     this.goalHeight = L.goalHeight;
     this.score = 0;
     this.shots = 0;
+    this.onTarget = 0;
+    this.saves = 0;
     this.charging = false;
     this.power = 0;
-    this.gkX = 0;
-    this.gkDir = 1;
-    this.gkTargetX = 0;
-    this.keeperReaction = 0;
+    this.curveAim = 0;
+    this.ballCurve = 0;
     this.pendingReturn = -1;
 
-    this.gk = this.buildKeeper();
-    this.group.add(this.gk);
+    // 南北两个球门各配置一名门将
+    this.keepers = [
+      this.buildKeeper(this.goals[0], 0x2ec27e),
+      this.buildKeeper(this.goals[1], 0x2e7ec2)
+    ];
+    this.keepers.forEach((k) => this.group.add(k.group));
 
     // 射门轨迹预览（虚线）
     this.aimCount = 24;
@@ -810,9 +918,9 @@ class FootballGame extends FreeSportBase {
     this.group.add(this.aimLine);
   }
 
-  buildKeeper() {
+  buildKeeper(goal, kitColor) {
     const g = new THREE.Group();
-    const kit = new THREE.MeshStandardMaterial({ color: 0x2ec27e, roughness: 0.7 });
+    const kit = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.7 });
     const skin = new THREE.MeshStandardMaterial({ color: 0xf2c79b, roughness: 0.85 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x17202f, roughness: 0.8 });
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 0.3), kit);
@@ -827,7 +935,6 @@ class FootballGame extends FreeSportBase {
     arms.position.y = 1.3;
     arms.castShadow = true;
     g.add(arms);
-    this.gkArms = arms;
     [-1, 1].forEach((s) => {
       const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dark);
       glove.position.set(s * 0.75, 1.3, 0);
@@ -837,8 +944,22 @@ class FootballGame extends FreeSportBase {
       leg.castShadow = true;
       g.add(leg);
     });
-    g.position.set(this.goals[0].x, 0, LAYOUT.football.gkZ);
-    return g;
+    // 北门门将站在球门线内侧 +0.8，南门则 -0.8
+    const keeperZ = goal.z + (goal.dir === -1 ? 0.8 : -0.8);
+    g.position.set(goal.x, 0, keeperZ);
+    return {
+      group: g,
+      arms,
+      goal,
+      z: keeperZ,
+      x: 0,
+      targetX: 0,
+      dir: 1,
+      reaction: 0,
+      dive: 0,
+      diveDir: 1,
+      diveCd: 0
+    };
   }
 
   enter() {
@@ -848,7 +969,7 @@ class FootballGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(true);
     ui.setPower(0, null, null);
-    ui.sportTip('WASD 带球移动 · 鼠标控制踢球方向 · 按住左键蓄力（力度决定落点）· 靠近球自动拾取');
+    ui.sportTip(`WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右移动鼠标踢出${state.skills.football.level >= 2 ? '弧线球' : '轻微弧线'} · R 要球`);
     this.syncTop();
   }
 
@@ -858,10 +979,13 @@ class FootballGame extends FreeSportBase {
 
   syncTop() {
     const rate = this.shots ? Math.round((this.score / this.shots) * 100) : 0;
+    const curveTag = this.charging
+      ? (this.curveAim > 0.12 ? ' · 右弧线' : this.curveAim < -0.12 ? ' · 左弧线' : ' · 直线')
+      : '';
     this.ctx.ui.sportTop({
       icon: '⚽',
       name: '足球自由训练',
-      sub: `进球 ${this.score} / 射门 ${this.shots}（${rate}%）· 自由带球`,
+      sub: `进球 ${this.score} / 射门 ${this.shots}（${rate}%）· 自由带球${curveTag}`,
       score: String(this.score),
       scoreLabel: '球'
     });
@@ -870,7 +994,7 @@ class FootballGame extends FreeSportBase {
   syncTip() {
     const ui = this.ctx.ui;
     if (this.ballState === 'held') {
-      ui.sportTip('WASD 带球移动 · 按住左键蓄力射门（力度越大踢得越远）· R 要球');
+      ui.sportTip(`WASD 带球移动 · 按住左键蓄力射门 · 蓄力时左右摆动鼠标踢弧线 · 力度越大越快 · R 要球`);
       ui.showPower(true);
     } else if (this.ballState === 'flying') {
       ui.sportTip('射门！看看守门员能不能扑到…');
@@ -889,6 +1013,7 @@ class FootballGame extends FreeSportBase {
     }
     this.charging = true;
     this.power = 0;
+    this.curveAim = 0;
     sfx.click();
   }
 
@@ -900,10 +1025,19 @@ class FootballGame extends FreeSportBase {
     if (code === 'KeyR') this.giveBall('已呼叫足球回到脚下');
   }
 
+  /** 蓄力时左右摆动鼠标累积侧旋 */
+  onMouseMove(dx, dy) {
+    super.onMouseMove(dx, dy);
+    if (this.charging) {
+      this.curveAim = clamp(this.curveAim + dx * 0.0026, -1, 1);
+    }
+  }
+
   giveBall(msg) {
     this.ballState = 'held';
     this.ball.visible = true;
     this.ballVel.set(0, 0, 0);
+    this.ballCurve = 0;
     this.pendingReturn = -1;
     if (this.aimLine) this.aimLine.visible = false;
     this.ball.position.copy(this.ctx.player.position);
@@ -929,6 +1063,11 @@ class FootballGame extends FreeSportBase {
     const jitter = over * (1.05 - Math.min(0.5, level * 0.06));
     const yaw = aimYaw + rand(-1, 1) * jitter * 0.09;
 
+    // 蓄力时的鼠标摆动转成侧旋，飞行中被横向加速度带弯
+    const curvePower = clamp(0.5 + level * 0.08, 0.5, 1.1);
+    const curve = this.curveAim * (5 + this.power * 10) * curvePower;
+    this.ballCurve = Math.abs(curve) > 0.25 ? curve : 0;
+
     const vh = speed * Math.cos(theta);
     this.ballVel.set(
       Math.sin(yaw) * vh,
@@ -937,7 +1076,8 @@ class FootballGame extends FreeSportBase {
     );
     this.ballState = 'flying';
     this.shots += 1;
-    this.keeperReaction = 0.14 + level * 0.012;
+    const reaction = 0.14 + level * 0.012;
+    this.keepers.forEach((k) => { k.reaction = Math.max(k.reaction, reaction); });
     this.pendingReturn = -1;
 
     spendStamina(5);
@@ -949,7 +1089,7 @@ class FootballGame extends FreeSportBase {
     this.syncTip();
   }
 
-  /** 蓄力时显示射门轨迹与落点预览 */
+  /** 蓄力时显示射门轨迹与落点预览（包含侧旋弧线） */
   updateAimPreview() {
     if (!this.charging) {
       this.aimLine.visible = false;
@@ -960,16 +1100,33 @@ class FootballGame extends FreeSportBase {
     const speed = 10 + this.power * 16;
     const theta = 0.24 - this.power * 0.10;
     const vh = speed * Math.cos(theta);
-    const vx = Math.sin(yaw) * vh;
-    const vy = speed * Math.sin(theta);
-    const vz = Math.cos(yaw) * vh;
+    let vx = Math.sin(yaw) * vh;
+    let vy = speed * Math.sin(theta);
+    let vz = Math.cos(yaw) * vh;
+    const level = state.skills.football.level;
+    const curve = this.curveAim * (5 + this.power * 10) * clamp(0.5 + level * 0.08, 0.5, 1.1);
+    let x = p0.x;
+    let y = p0.y;
+    let z = p0.z;
     const arr = this.aimLine.geometry.attributes.position.array;
-    const step = 0.07;
+    const step = 0.075;
     for (let i = 0; i < this.aimCount; i += 1) {
-      const t = i * step;
-      arr[i * 3] = p0.x + vx * t;
-      arr[i * 3 + 1] = Math.max(0.08, p0.y + vy * t - 0.5 * G * t * t);
-      arr[i * 3 + 2] = p0.z + vz * t;
+      arr[i * 3] = x;
+      arr[i * 3 + 1] = Math.max(0.08, y);
+      arr[i * 3 + 2] = z;
+      vy -= G * step;
+      if (Math.abs(curve) > 0.25) {
+        const hs = Math.hypot(vx, vz);
+        if (hs > 0.5) {
+          const nx = vz / hs;
+          const nz = -vx / hs;
+          vx += nx * curve * step;
+          vz += nz * curve * step;
+        }
+      }
+      x += vx * step;
+      y += vy * step;
+      z += vz * step;
     }
     this.aimLine.geometry.attributes.position.needsUpdate = true;
     this.aimLine.computeLineDistances();
@@ -1031,24 +1188,51 @@ class FootballGame extends FreeSportBase {
   updateKeeper(dt) {
     const level = state.skills.football.level;
     const maxSpeed = Math.max(2.4, 4.2 - level * 0.12);
-    if (this.ballState === 'flying') {
-      if (this.keeperReaction > 0) {
-        this.keeperReaction -= dt;
-      } else if (this.ballVel.z < 0) {
-        const tLine = (LAYOUT.football.gkZ - this.ball.position.z) / this.ballVel.z;
-        if (tLine > 0 && tLine < 2) {
-          const px = this.ball.position.x + this.ballVel.x * tLine;
-          this.gkTargetX = clamp(px - this.goals[0].x, -3.3, 3.3);
+    this.keepers.forEach((k, idx) => {
+      if (k.diveCd > 0) k.diveCd -= dt;
+      if (this.ballState === 'flying') {
+        if (k.reaction > 0) {
+          k.reaction -= dt;
+        } else {
+          const vz = this.ballVel.z;
+          const toward = k.goal.dir === -1 ? vz < 0 : vz > 0;
+          if (toward) {
+            const tLine = (k.z - this.ball.position.z) / vz;
+            if (tLine > 0 && tLine < 2.2) {
+              const px = this.ball.position.x + this.ballVel.x * tLine;
+              k.targetX = clamp(px - k.goal.x, -3.3, 3.3);
+              // 判断出需要侧扑时触发扑救动作
+              if (k.dive <= 0 && k.diveCd <= 0 && Math.abs(k.targetX - k.x) > 0.55) {
+                k.dive = 0.55;
+                k.diveCd = 1.1;
+                k.diveDir = Math.sign(k.targetX - k.x) || 1;
+              }
+            }
+          }
         }
+      } else {
+        k.targetX = k.dir * (2.2 + idx * 0.2);
+        if (Math.abs(k.x - k.targetX) < 0.3) k.dir *= -1;
       }
-    } else {
-      this.gkTargetX = this.gkDir * 2.4;
-      if (Math.abs(this.gkX - this.gkTargetX) < 0.3) this.gkDir *= -1;
-    }
-    const diff = this.gkTargetX - this.gkX;
-    this.gkX += clamp(diff, -maxSpeed * dt, maxSpeed * dt);
-    this.gk.position.x = this.goals[0].x + this.gkX;
-    if (this.gkArms) this.gkArms.rotation.z = Math.sin(performance.now() / 200) * 0.05;
+      const diff = k.targetX - k.x;
+      k.x += clamp(diff, -maxSpeed * dt, maxSpeed * dt);
+      k.group.position.x = k.goal.x + k.x;
+
+      if (k.dive > 0) {
+        k.dive = Math.max(0, k.dive - dt);
+        const t = 1 - k.dive / 0.55;
+        const bend = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5);
+        const fade = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+        k.group.rotation.z = -k.diveDir * 1.05 * bend * fade;
+        k.group.position.y = Math.sin(t * Math.PI) * 0.22;
+        k.arms.scale.x += (1.4 - k.arms.scale.x) * Math.min(1, dt * 14);
+      } else {
+        k.group.rotation.z *= 0.82;
+        k.group.position.y *= 0.82;
+        k.arms.scale.x += (1 - k.arms.scale.x) * Math.min(1, dt * 8);
+        k.arms.rotation.z = Math.sin(performance.now() / 220 + idx) * 0.05;
+      }
+    });
   }
 
   stepBall(dt) {
@@ -1056,22 +1240,46 @@ class FootballGame extends FreeSportBase {
     const h = Math.min(dt, 0.05) / steps;
     for (let i = 0; i < steps; i += 1) {
       this.ballVel.y -= G * h;
+      // 侧旋：沿水平速度的垂直方向施加加速度，形成弧线
+      if (this.ballCurve) {
+        const hs = Math.hypot(this.ballVel.x, this.ballVel.z);
+        if (hs > 0.5) {
+          const nx = this.ballVel.z / hs;
+          const nz = -this.ballVel.x / hs;
+          this.ballVel.x += nx * this.ballCurve * h;
+          this.ballVel.z += nz * this.ballCurve * h;
+        }
+      }
+      // 雨天球速衰减
+      if (this.ctx.world && this.ctx.world.raining) {
+        this.ballVel.multiplyScalar(Math.exp(-0.1 * h));
+      }
       const prev = this.ball.position.clone();
       this.ball.position.addScaledVector(this.ballVel, h);
       const spin = this.ballVel.length() * h;
       this.ball.rotation.x += spin * 0.8;
+      this.ball.rotation.y += this.ballCurve * h * 0.5;
 
-      // 守门员（仅北门）
-      if (prev.z > LAYOUT.football.gkZ && this.ball.position.z <= LAYOUT.football.gkZ) {
-        const k = (prev.z - LAYOUT.football.gkZ) / (prev.z - this.ball.position.z);
-        const cx = lerp(prev.x, this.ball.position.x, k);
-        const cy = lerp(prev.y, this.ball.position.y, k);
-        if (Math.abs(cx - (this.goals[0].x + this.gkX)) < 0.78 && cy < 2.05 && cy > -0.1) {
+      // 门将扑救（南北门都有）
+      for (const k of this.keepers) {
+        const crossed = k.goal.dir === -1
+          ? (prev.z > k.z && this.ball.position.z <= k.z)
+          : (prev.z < k.z && this.ball.position.z >= k.z);
+        if (!crossed) continue;
+        const kk = (prev.z - k.z) / (prev.z - this.ball.position.z);
+        const cx = lerp(prev.x, this.ball.position.x, kk);
+        const cy = lerp(prev.y, this.ball.position.y, kk);
+        const reach = 0.72 + (k.dive > 0 ? 0.55 : 0);
+        if (Math.abs(cx - (k.goal.x + k.x)) < reach && cy < 2.05 && cy > -0.1) {
           this.ballVel.z *= -0.35;
-          this.ballVel.x = (cx - (this.goals[0].x + this.gkX)) * 4;
+          this.ballVel.x = (cx - (k.goal.x + k.x)) * 4;
           this.ballVel.y = Math.abs(this.ballVel.y) * 0.5 + 1.1;
-          this.ball.position.z = LAYOUT.football.gkZ + 0.12;
+          this.ball.position.z = k.z + (k.goal.dir === -1 ? 0.12 : -0.12);
+          this.ballCurve = 0;
+          this.saves += 1;
+          this.onTarget += 1;
           sfx.bounce();
+          this.spawnBurst(new THREE.Vector3(cx, Math.max(0.5, cy), k.z), 0x9fe8ff, 10, 2.6);
           this.ctx.ui.toast('被守门员扑出！', 'warn');
           this.ballState = 'loose';
           this.syncTip();
@@ -1098,6 +1306,7 @@ class FootballGame extends FreeSportBase {
           this.ballVel.x *= 0.6;
           this.ballVel.y = Math.abs(this.ballVel.y) * 0.5 + 0.5;
           this.ball.position.z = goal.z + (goal.dir === -1 ? 0.3 : -0.3);
+          this.onTarget += 1;
           sfx.bounce();
           this.addShake(0.12);
           this.ctx.ui.toast('击中门柱！', 'warn');
@@ -1156,9 +1365,12 @@ class FootballGame extends FreeSportBase {
 
   onGoal(goal) {
     this.score += 1;
+    this.onTarget += 1;
+    this.ballCurve = 0;
     this.addShake(0.5);
     if (goal) this.spawnBurst(new THREE.Vector3(goal.x, this.goalHeight * 0.55, goal.z), 0x7cfc9b, 24, 5);
     sfx.score();
+    sfx.cheer();
     this.ctx.ui.toast('进球！漂亮！', 'good');
     this.ballState = 'loose';
     this.pendingReturn = 1.6;
@@ -1176,6 +1388,7 @@ class FootballGame extends FreeSportBase {
     else if (rate >= 0.4) grade = 'B';
     else if (this.score >= 1) grade = 'C';
     const exp = this.score * 9 + Math.max(0, this.shots - this.score) * 2;
+    const onTargetRate = this.shots ? Math.round((this.onTarget / this.shots) * 100) : 0;
     sfx.whistle();
     this.ctx.onFinish({
       sportId: 'football',
@@ -1189,8 +1402,8 @@ class FootballGame extends FreeSportBase {
       stats: [
         { label: '进球', value: `${this.score}` },
         { label: '射门', value: `${this.shots}` },
-        { label: '命中率', value: `${Math.round(rate * 100)}%` },
-        { label: '训练评价', value: this.score >= 3 ? '射术精湛' : '继续练习' }
+        { label: '射正率', value: `${onTargetRate}%` },
+        { label: '被扑救', value: `${this.saves}` }
       ]
     });
   }
@@ -1214,6 +1427,9 @@ class BadmintonGame extends FreeSportBase {
     this.aiCooldown = 0;
     this.ballState = 'serve';
     this.ai = null;
+    this.aiFake = 0;
+    this.lastFakeAt = 0;
+    this.landFx = [];
   }
 
   enter() {
@@ -1232,7 +1448,7 @@ class BadmintonGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(false);
     ui.setPower(0, null, null);
-    ui.sportTip('按左键发球 · WASD 移动 · 靠近球按左键挥拍 · Shift 扣杀 / F 挑高球');
+    ui.sportTip('按左键发球 · WASD 移动 · 靠近球按左键挥拍 · Shift 扣杀 / F 挑高球 · 网前 W+左键放小球 · 空挥可做假动作');
     this.syncTop();
   }
 
@@ -1283,9 +1499,30 @@ class BadmintonGame extends FreeSportBase {
   onMouseDown() {
     if (this.ballState === 'serve') {
       this.doServe();
-    } else if (this.canPlayerHit()) {
-      this.doPlayerHit();
+      return;
     }
+    if (this.canPlayerHit()) {
+      this.doPlayerHit();
+      return;
+    }
+    this.tryFake();
+  }
+
+  /** 空挥假动作：骗对手提前向网前移动 */
+  tryFake() {
+    if (this.ballState !== 'rally' || this.lastHitter !== 'ai') return;
+    const now = performance.now();
+    if (now - this.lastFakeAt < 900) return;
+    const b = this.ball.position;
+    const p = this.ctx.player.position;
+    if (Math.hypot(b.x - p.x, b.z - p.z) > 4.5) return;
+    this.lastFakeAt = now;
+    this.ctx.player.playSwing();
+    sfx.whoosh();
+    const lv = state.skills.badminton.level;
+    const fooled = Math.random() < Math.max(0.35, 0.8 - lv * 0.045);
+    this.aiFake = fooled ? 0.55 : 0;
+    this.ctx.ui.toast(fooled ? '假动作骗到了对手！' : '对手没有被假动作骗到', fooled ? 'good' : 'warn');
   }
 
   launch(p0, target, time) {
@@ -1323,9 +1560,18 @@ class BadmintonGame extends FreeSportBase {
     const reach = Math.hypot(b.x - p.x, b.z - p.z);
     const smash = !!this.input.smash && b.y > 1.2;
     const lift = !!this.input.lift;
+    // 网前 + W：放小球，让球刚过网就下落
+    const drop = !!this.input.forward && this.input.forward > 0.5 && (this.L.netX - p.x) < 1.9;
     let target;
     let time;
-    if (smash) {
+    if (drop) {
+      target = new THREE.Vector3(
+        this.L.netX + rand(0.55, 0.95),
+        rand(0.75, 1.05),
+        this.L.center.z + rand(-1.1, 1.1)
+      );
+      time = rand(0.95, 1.1);
+    } else if (smash) {
       target = new THREE.Vector3(rand(3.0, 4.6), rand(0.7, 1.3), this.L.center.z + rand(-2.2, 2.2));
       time = rand(0.5, 0.62);
     } else if (lift) {
@@ -1357,22 +1603,43 @@ class BadmintonGame extends FreeSportBase {
 
   aiHit() {
     const lv = state.skills.badminton.level;
-    const p0 = this.ball.position.clone();
-    const miss = Math.random() < Math.max(0.03, 0.14 - lv * 0.02);
+    const b = this.ball.position;
+    const p0 = b.clone();
     const p = this.ctx.player.position;
-    const awayZ = clamp(
-      this.L.center.z + (p.z < this.L.center.z ? 2.4 : -2.4) + rand(-1.0, 1.0),
-      this.L.center.z - 3.8,
-      this.L.center.z + 3.8
+    const miss = Math.random() < Math.max(0.03, 0.14 - lv * 0.02);
+    // 打反手位：把球送到玩家所在半场的另一侧
+    const backhandZ = clamp(
+      this.L.center.z + (p.z > this.L.center.z ? -1 : 1) * rand(1.9, 2.8),
+      this.L.center.z - 2.7,
+      this.L.center.z + 2.7
     );
-    const target = miss
-      ? new THREE.Vector3(
+    const depth = this.L.netX - p.x;
+    let target;
+    let time = 1.0 + Math.random() * 0.2;
+    if (miss) {
+      target = new THREE.Vector3(
         rand(2.5, 7.5),
         rand(0.4, 1.1),
         this.L.center.z + (Math.random() < 0.5 ? -3.6 : 3.6)
-      )
-      : new THREE.Vector3(rand(-4.4, -0.2), rand(0.9, 1.5), awayZ);
-    this.launch(p0, target, 1.0 + Math.random() * 0.2);
+      );
+    } else if (depth > 3.0) {
+      // 玩家退得太深：放网前小球把人拉上来
+      target = new THREE.Vector3(
+        this.L.netX - rand(0.5, 0.95),
+        rand(0.7, 1.05),
+        this.L.center.z + rand(-1.2, 1.2)
+      );
+      time = rand(0.92, 1.08);
+    } else if (lv >= 3 && b.y > 1.7 && Math.random() < 0.22) {
+      // 高等级 AI 抓高球突击
+      target = new THREE.Vector3(rand(-2.4, -0.4), rand(0.8, 1.4), backhandZ);
+      time = rand(0.5, 0.64);
+    } else {
+      // 拉吊结合：后场高远球压反手位
+      target = new THREE.Vector3(rand(-4.4, -3.4), rand(0.7, 1.1), backhandZ);
+      time = rand(1.25, 1.45);
+    }
+    this.launch(p0, target, time);
     this.lastHitter = 'ai';
     this.aiCooldown = Math.max(0.28, 0.5 - lv * 0.03);
     this.ai.playSwing();
@@ -1385,8 +1652,9 @@ class BadmintonGame extends FreeSportBase {
     const h = Math.min(dt, 0.05) / steps;
     for (let i = 0; i < steps; i += 1) {
       this.ballVel.y -= G * h;
-      // 羽毛球空气阻力：明显减速
-      this.ballVel.multiplyScalar(Math.exp(-0.42 * h));
+      // 羽毛球空气阻力：雨天阻力更大
+      const dragK = this.ctx.world && this.ctx.world.raining ? 0.55 : 0.42;
+      this.ballVel.multiplyScalar(Math.exp(-dragK * h));
       const prev = this.ball.position.clone();
       this.ball.position.addScaledVector(this.ballVel, h);
       this.ball.rotation.x += this.ballVel.length() * h * 1.2;
@@ -1410,33 +1678,63 @@ class BadmintonGame extends FreeSportBase {
         this.resolveLanding();
         return;
       }
-
-      // 出界（先落界外）
-      const z = this.ball.position.z;
-      if ((z < this.L.center.z - this.L.width / 2 - 0.3
-        || z > this.L.center.z + this.L.width / 2 + 0.3
-        || this.ball.position.x < -4.9
-        || this.ball.position.x > 8.9) && this.ball.position.y < 1.2) {
-        this.onPoint(this.lastHitter === 'player' ? 'ai' : 'player', '出界');
-        return;
-      }
     }
   }
 
   resolveLanding() {
+    const L = this.L;
     const x = this.ball.position.x;
     const z = this.ball.position.z;
-    const inZ = z > this.L.center.z - this.L.width / 2 && z < this.L.center.z + this.L.width / 2;
-    const inX = x > -4.8 && x < 8.8;
     this.ball.position.y = 0.06;
-    if (!inZ || !inX) {
+    const halfW = L.width / 2;
+    const x1 = L.center.x - L.length / 2;
+    const x2 = L.center.x + L.length / 2;
+    const z1 = L.center.z - halfW;
+    const z2 = L.center.z + halfW;
+    const inX = x >= x1 && x <= x2;
+    const inZ = z >= z1 && z <= z2;
+    const lineDist = Math.min(Math.abs(x - x1), Math.abs(x - x2), Math.abs(z - z1), Math.abs(z - z2));
+    this.spawnLandMark(x, z, inX && inZ);
+    if (!inX || !inZ) {
+      const cm = Math.max(1, Math.round(lineDist * 100));
+      this.ctx.ui.toast(`鹰眼：出界 ${cm} cm`, 'warn');
       this.onPoint(this.lastHitter === 'player' ? 'ai' : 'player', '出界');
       return;
     }
-    if (x < this.L.netX) {
+    if (lineDist < 0.1) this.ctx.ui.toast('鹰眼：压线！界内有效', 'good');
+    if (x < L.netX) {
       this.onPoint('ai', '落在你半场');
     } else {
       this.onPoint('player', '落在对手半场');
+    }
+  }
+
+  /** 落地鹰眼标记：界内绿色，界外红色 */
+  spawnLandMark(x, z, isIn) {
+    const geo = new THREE.RingGeometry(0.12, 0.19, 24);
+    const mat = new THREE.MeshBasicMaterial({
+      color: isIn ? 0x7cffb2 : 0xff6b6b,
+      transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false
+    });
+    const ring = new THREE.Mesh(geo, mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.07, z);
+    this.group.add(ring);
+    this.landFx.push({ ring, geo, mat, life: 1.2, max: 1.2 });
+  }
+
+  updateLandFx(dt) {
+    for (let i = this.landFx.length - 1; i >= 0; i -= 1) {
+      const f = this.landFx[i];
+      f.life -= dt;
+      f.mat.opacity = Math.max(0, f.life / f.max);
+      f.ring.scale.setScalar(1 + (1 - f.life / f.max) * 1.6);
+      if (f.life <= 0) {
+        this.group.remove(f.ring);
+        f.geo.dispose();
+        f.mat.dispose();
+        this.landFx.splice(i, 1);
+      }
     }
   }
 
@@ -1448,6 +1746,7 @@ class BadmintonGame extends FreeSportBase {
     if (winner === 'player') {
       this.playerScore += 1;
       sfx.score();
+      sfx.cheer();
       this.ctx.ui.toast(`得分！${reason}`, 'good');
     } else {
       this.aiScore += 1;
@@ -1492,7 +1791,12 @@ class BadmintonGame extends FreeSportBase {
     const b = this.ball.position;
     let tx = 6.2;
     let tz = this.L.center.z;
-    if (this.ballState === 'rally' && this.lastHitter === 'player') {
+    if (this.aiFake > 0) {
+      // 被假动作骗到：短暂向网前移动
+      this.aiFake -= dt;
+      tx = this.L.netX + 1.1;
+      tz = this.L.center.z;
+    } else if (this.ballState === 'rally' && this.lastHitter === 'player') {
       tx = clamp(b.x, this.L.netX + 0.6, 8.4);
       tz = clamp(b.z, this.L.center.z - 4.2, this.L.center.z + 4.2);
     }
@@ -1542,6 +1846,7 @@ class BadmintonGame extends FreeSportBase {
     }
 
     this.updateAI(dt);
+    this.updateLandFx(dt);
     this.updateCamera(dt);
     this.syncTop();
     this.syncTip();

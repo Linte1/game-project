@@ -397,6 +397,16 @@ export class World {
     this.cameraBlockers = [];
     this.basketballNets = [];
     this.clock = 0;
+    // 昼夜与天气
+    this.dayTime = 55;
+    this.dayCycle = 200;
+    this.raining = false;
+    this.weatherTimer = 0;
+    this.weatherChanged = false;
+    this.nightSky = new THREE.Color(0x0b1730);
+    this.daySky = new THREE.Color(COLORS.sky);
+    this.dayFog = new THREE.Color(0xa9cdf0);
+    this.nightFog = new THREE.Color(0x101c33);
 
     this.buildSky();
     this.buildLights();
@@ -407,6 +417,7 @@ export class World {
     this.buildBadminton();
     this.buildDecor();
     this.buildNpc();
+    this.buildRain();
   }
 
   buildSky() {
@@ -417,11 +428,13 @@ export class World {
     const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 12), sunMat);
     sun.position.set(90, 110, -90);
     this.scene.add(sun);
+    this.sun = sun;
   }
 
   buildLights() {
     const hemi = new THREE.HemisphereLight(0xdcecff, 0x4a6b3a, 0.85);
     this.scene.add(hemi);
+    this.hemi = hemi;
 
     const dir = new THREE.DirectionalLight(0xfff1d8, 1.35);
     dir.position.set(70, 110, 50);
@@ -435,10 +448,32 @@ export class World {
     dir.shadow.camera.bottom = -120;
     dir.shadow.bias = -0.0005;
     this.scene.add(dir);
+    this.dir = dir;
 
     const fill = new THREE.DirectionalLight(0xa8c8ff, 0.25);
     fill.position.set(-60, 50, -60);
     this.scene.add(fill);
+    this.fill = fill;
+  }
+
+  /** 简易雨幕粒子，配合天气循环使用 */
+  buildRain() {
+    const count = 700;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      pos[i * 3] = (Math.random() - 0.5) * 200;
+      pos[i * 3 + 1] = Math.random() * 55;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 200;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xbcd6ff, size: 0.14, transparent: true, opacity: 0.5, depthWrite: false
+    });
+    this.rain = new THREE.Points(geo, mat);
+    this.rain.visible = false;
+    this.rain.frustumCulled = false;
+    this.scene.add(this.rain);
   }
 
   buildGround() {
@@ -804,6 +839,8 @@ export class World {
 
   update(dt) {
     this.clock += dt;
+    this.updateDayNight(dt);
+    this.updateRain(dt);
     this.clouds.forEach((c) => {
       c.obj.position.x += c.speed * dt;
       if (c.obj.position.x > 130) c.obj.position.x = -130;
@@ -814,5 +851,54 @@ export class World {
       this.orb.position.y = 1.7 + Math.sin(this.clock * 1.2) * 0.12;
     }
     this.npcs.forEach((npc) => npc.updateAnimation(dt, 0, 0));
+  }
+
+  /** 昼夜循环：天空、雾、主光源与太阳位置同步变化 */
+  updateDayNight(dt) {
+    this.dayTime = (this.dayTime + dt) % this.dayCycle;
+    const angle = (this.dayTime / this.dayCycle) * Math.PI * 2;
+    const sunH = Math.sin(angle);
+    const day = Math.max(0, Math.min(1, sunH * 1.5 + 0.45));
+    if (this.scene.background && this.scene.background.isColor) {
+      this.scene.background.copy(this.nightSky).lerp(this.daySky, day);
+    }
+    if (this.scene.fog) {
+      this.scene.fog.color.copy(this.nightFog).lerp(this.dayFog, day);
+    }
+    if (this.hemi) this.hemi.intensity = 0.3 + day * 0.55;
+    if (this.dir) this.dir.intensity = 0.22 + day * 1.13;
+    if (this.fill) this.fill.intensity = 0.1 + day * 0.15;
+    if (this.sun) {
+      this.sun.position.set(Math.cos(angle) * 130, 35 + sunH * 95, Math.sin(angle) * 130);
+      this.sun.visible = sunH > -0.15;
+      this.sun.material.color.setHSL(0.11, 0.55, 0.55 + day * 0.35);
+    }
+  }
+
+  /** 天气循环：晴朗一段时间后下雨，再放晴 */
+  updateRain(dt) {
+    this.weatherTimer += dt;
+    if (!this.raining && this.weatherTimer > 55) {
+      this.raining = true;
+      this.weatherTimer = 0;
+      this.weatherChanged = true;
+    } else if (this.raining && this.weatherTimer > 22) {
+      this.raining = false;
+      this.weatherTimer = 0;
+      this.weatherChanged = true;
+    }
+    if (!this.rain) return;
+    this.rain.visible = this.raining;
+    if (!this.raining) return;
+    const arr = this.rain.geometry.attributes.position.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] -= 26 * dt;
+      if (arr[i + 1] < 0) {
+        arr[i + 1] = 55;
+        arr[i] = (Math.random() - 0.5) * 200;
+        arr[i + 2] = (Math.random() - 0.5) * 200;
+      }
+    }
+    this.rain.geometry.attributes.position.needsUpdate = true;
   }
 }
