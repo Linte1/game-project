@@ -155,7 +155,7 @@
         <div class="sport-card" data-sport="badminton">
           <div class="sc-icon">🏸</div>
           <div class="sc-name">羽毛球</div>
-          <div class="sc-desc">与网对面的对手实时对打，跑动到位挥拍回球，先得 7 分获胜。</div>
+          <div class="sc-desc">与网对面的对手实时对打，跑动到位挥拍回球，先得 11 分获胜。</div>
           <div class="sc-tags"><span>移动</span><span>挥拍</span><span>对打</span></div>
           <div class="sc-check">选择</div>
         </div>
@@ -176,6 +176,7 @@
         <div class="rs-exp-row" id="rs-levelup-row" style="display:none"><span>技能升级</span><b id="rs-levelup">Lv.1 → Lv.2</b></div>
         <div class="rs-exp-row"><span>成长值</span><b id="rs-growth">+0</b></div>
       </div>
+      <button id="btn-result-retry" class="btn ghost">再来一次</button>
       <button id="btn-result-back" class="btn primary">返回体育公园</button>
     </div>
   </div>
@@ -212,6 +213,17 @@
       <button id="btn-resume" class="btn primary">继续游戏</button>
       <button id="btn-reset" class="btn ghost danger">重置存档</button>
       <div class="pause-tip">按 ESC 继续</div>
+    </div>
+  </div>
+
+  <!-- ===================== 触屏控制 ===================== -->
+  <div id="touch-ui" class="hidden">
+    <div id="touch-stick"><div id="touch-knob"></div></div>
+    <div id="touch-buttons">
+      <button id="touch-sprint" class="tbtn small">冲刺</button>
+      <button id="touch-ball" class="tbtn small">要球</button>
+      <button id="touch-esc" class="tbtn small">结束</button>
+      <button id="touch-action" class="tbtn">动作</button>
     </div>
   </div>
 

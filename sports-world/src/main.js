@@ -9,8 +9,9 @@ import * as S from './state.js';
 import { initAudio, sfx } from './audio.js';
 
 const canvas = document.getElementById('game');
+const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -33,6 +34,7 @@ const sports = new SportsManager({
   camera,
   player,
   ui,
+  world,
   onFinish: handleFinish
 });
 
@@ -43,6 +45,7 @@ let activeZone = null;
 let returnPos = null;
 let locked = false;
 let pauseOpenedAt = -9999;
+let lastResultSport = null;
 
 const keys = Object.create(null);
 
@@ -50,6 +53,7 @@ const keys = Object.create(null);
 let camYaw = 0;
 let camPitch = 0.30;
 const camDist = 7.6;
+const camRay = new THREE.Raycaster();
 
 /* ===================== 初始化 ===================== */
 S.loadState();
@@ -57,6 +61,7 @@ ui.bind({
   onStart: handleStart,
   onSelect: handleSelect,
   onResultBack: handleResultBack,
+  onResultRetry: handleResultRetry,
   onResume: closePause,
   onReset: handleReset,
   onClosePanel: () => closePanel()
@@ -140,6 +145,7 @@ function startTraining(id) {
 
 function handleFinish(result) {
   if (mode !== 'sport') return;
+  lastResultSport = result.sportId;
   sports.stop();
   ui.hideSportUI();
   ui.showSportHud(false);
@@ -190,6 +196,22 @@ function handleResultBack() {
 function exitTraining() {
   if (mode !== 'sport') return;
   sports.endTraining();
+}
+
+/** 结算界面「再来一次」：直接重新开始同一项目 */
+function handleResultRetry() {
+  if (!lastResultSport) return;
+  ui.hideResult();
+  mode = 'sport';
+  activeZone = null;
+  player.locked = false;
+  ui.showHud(false);
+  ui.showSportHud(true);
+  ui.hideSportUI();
+  S.state.stamina = Math.max(S.state.stamina, 40);
+  S.saveState();
+  sports.start(lastResultSport);
+  requestLock();
 }
 
 /* ===================== 暂停与面板 ===================== */
@@ -273,6 +295,7 @@ document.addEventListener('mousemove', (e) => {
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
+  if (isTouch) return;
   if (paused || mode === 'start' || mode === 'result') return;
   if (mode === 'sport') {
     if (!locked) { requestLock(); return; }
@@ -342,6 +365,121 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+/* ===================== 触屏控制 ===================== */
+const touchMove = { x: 0, y: 0 };
+let touchSprint = false;
+const touchEl = document.getElementById('touch-ui');
+const stickEl = document.getElementById('touch-stick');
+const knobEl = document.getElementById('touch-knob');
+
+if (isTouch && touchEl) {
+  let stickPointer = null;
+  let lookPointer = null;
+  let lastLook = { x: 0, y: 0 };
+
+  const setKnob = (x, y) => {
+    if (knobEl) knobEl.style.transform = `translate(${x}px, ${y}px)`;
+  };
+
+  const updateStick = (e) => {
+    const r = stickEl.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const max = r.width * 0.42;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    touchMove.x = dx / max;
+    touchMove.y = -dy / max;
+    setKnob(dx, dy);
+  };
+
+  if (stickEl) {
+    stickEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      stickPointer = e.pointerId;
+      if (stickEl.setPointerCapture) stickEl.setPointerCapture(e.pointerId);
+      updateStick(e);
+    });
+  }
+  const endStick = (e) => {
+    if (e.pointerId !== stickPointer) return;
+    stickPointer = null;
+    touchMove.x = 0;
+    touchMove.y = 0;
+    setKnob(0, 0);
+  };
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stickPointer) { e.preventDefault(); updateStick(e); }
+  });
+  window.addEventListener('pointerup', endStick);
+  window.addEventListener('pointercancel', endStick);
+
+  // 右侧滑动转视角
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || paused) return;
+    if (mode !== 'explore' && mode !== 'sport') return;
+    lookPointer = e.pointerId;
+    lastLook = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookPointer) return;
+    const dx = e.clientX - lastLook.x;
+    const dy = e.clientY - lastLook.y;
+    lastLook = { x: e.clientX, y: e.clientY };
+    if (mode === 'explore') {
+      camYaw -= dx * 0.005;
+      camPitch = Math.max(-0.12, Math.min(1.05, camPitch + dy * 0.004));
+    } else if (mode === 'sport') {
+      sports.onMouseMove(dx, dy);
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (e.pointerId === lookPointer) lookPointer = null;
+  });
+  window.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === lookPointer) lookPointer = null;
+  });
+
+  const actionEl = document.getElementById('touch-action');
+  if (actionEl) {
+    actionEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (mode === 'sport') sports.onMouseDown();
+      else if (mode === 'explore' && activeZone) startTraining(activeZone.id);
+    });
+    actionEl.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      if (mode === 'sport') sports.onMouseUp();
+    });
+    actionEl.addEventListener('pointercancel', () => {
+      if (mode === 'sport') sports.onMouseUp();
+    });
+  }
+
+  const sprintEl = document.getElementById('touch-sprint');
+  if (sprintEl) {
+    sprintEl.addEventListener('pointerdown', (e) => { e.preventDefault(); touchSprint = true; });
+    sprintEl.addEventListener('pointerup', () => { touchSprint = false; });
+    sprintEl.addEventListener('pointercancel', () => { touchSprint = false; });
+  }
+
+  const ballEl = document.getElementById('touch-ball');
+  if (ballEl) {
+    ballEl.addEventListener('pointerdown', (e) => { e.preventDefault(); sports.onKeyDown('KeyR'); });
+  }
+
+  const escEl = document.getElementById('touch-esc');
+  if (escEl) {
+    escEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (mode === 'sport') exitTraining();
+      else if (mode === 'explore') handleEscape();
+    });
+  }
+}
+
 /* ===================== 探索更新 ===================== */
 
 function moveInput() {
@@ -351,6 +489,10 @@ function moveInput() {
   if (keys['KeyS']) fz += 1;
   if (keys['KeyA']) fx -= 1;
   if (keys['KeyD']) fx += 1;
+
+  // 触屏摇杆（y 向上为前进）
+  if (Math.abs(touchMove.x) > 0.15) fx += touchMove.x;
+  if (Math.abs(touchMove.y) > 0.15) fz -= touchMove.y;
 
   if (fx === 0 && fz === 0) return { x: 0, z: 0 };
 
@@ -370,7 +512,7 @@ function moveInput() {
 
 function updateExplore(dt) {
   const mv = moveInput();
-  const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && (mv.x || mv.z) && S.state.stamina > 2;
+  const wantsSprint = ((keys['ShiftLeft'] || keys['ShiftRight']) || touchSprint) && (mv.x || mv.z) && S.state.stamina > 2;
   const moving = !!(mv.x || mv.z);
 
   if (wantsSprint) {
@@ -391,6 +533,20 @@ function updateExplore(dt) {
   }
 }
 
+function resolveCameraObstacle(target, desired) {
+  desired.y = Math.max(desired.y, 0.7);
+  const dir = desired.clone().sub(target);
+  const dist = dir.length();
+  if (dist < 0.01) return;
+  dir.divideScalar(dist);
+  camRay.set(target, dir);
+  camRay.far = dist;
+  const hits = camRay.intersectObjects(world.cameraBlockers, true);
+  if (hits.length && hits[0].distance < dist - 0.05) {
+    desired.copy(target).addScaledVector(dir, Math.max(1.4, hits[0].distance - 0.35));
+  }
+}
+
 function updateOrbitCamera(dt) {
   const p = player.position;
   const target = new THREE.Vector3(p.x, p.y + 1.32, p.z);
@@ -400,6 +556,7 @@ function updateOrbitCamera(dt) {
     Math.cos(camYaw) * Math.cos(camPitch)
   ).multiplyScalar(camDist);
   const desired = target.clone().add(off);
+  resolveCameraObstacle(target, desired);
   camera.position.lerp(desired, Math.min(1, dt * 9));
   camera.lookAt(target);
 }
@@ -412,7 +569,9 @@ function snapCamera() {
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch)
   ).multiplyScalar(camDist);
-  camera.position.copy(target).add(off);
+  const desired = target.clone().add(off);
+  resolveCameraObstacle(target, desired);
+  camera.position.copy(desired);
   camera.lookAt(target);
 }
 
@@ -421,6 +580,9 @@ function snapCamera() {
 const clock = new THREE.Clock();
 let hudAcc = 0;
 let mapAcc = 0;
+let perfTime = 0;
+let perfFrames = 0;
+let perfDone = false;
 
 function loop() {
   requestAnimationFrame(loop);
@@ -430,10 +592,14 @@ function loop() {
     if (mode === 'explore') {
       updateExplore(dt);
     } else if (mode === 'sport') {
+      const kf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+      const kr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
       sports.update(dt, {
-        forward: (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0),
-        right: (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0),
-        sprint: !!(keys['ShiftLeft'] || keys['ShiftRight'])
+        forward: kf + (Math.abs(touchMove.y) > 0.15 ? touchMove.y : 0),
+        right: kr + (Math.abs(touchMove.x) > 0.15 ? touchMove.x : 0),
+        sprint: !!(keys['ShiftLeft'] || keys['ShiftRight']) || touchSprint,
+        smash: !!(keys['ShiftLeft'] || keys['ShiftRight']) || touchSprint,
+        lift: !!keys['KeyF']
       });
     }
     world.update(dt);
@@ -444,6 +610,24 @@ function loop() {
     mapAcc += dt;
     if (hudAcc >= 0.1) { ui.updateHud(); hudAcc = 0; }
     if (mapAcc >= 0.12) { ui.drawMinimap(player.position, { x: 0, z: -6.5 }); mapAcc = 0; }
+  }
+
+  if (touchEl) {
+    touchEl.classList.toggle('hidden', !(isTouch && !paused && (mode === 'explore' || mode === 'sport')));
+  }
+
+  // 性能自适应：低帧率时降低分辨率并关闭阴影
+  if (!perfDone) {
+    perfTime += dt;
+    perfFrames += 1;
+    if (perfTime >= 4) {
+      perfDone = true;
+      const fps = perfFrames / perfTime;
+      if (fps < 42) {
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = false;
+      }
+    }
   }
 
   renderer.render(scene, camera);

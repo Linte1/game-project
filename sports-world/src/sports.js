@@ -129,6 +129,9 @@ class FreeSportBase {
     this.autoReturnTimer = -1;
     this.finished = false;
     this.lastHitToast = 0;
+    this.fx = [];
+    this.shake = 0;
+    this.raycaster = new THREE.Raycaster();
     ctx.scene.add(this.group);
   }
 
@@ -184,8 +187,11 @@ class FreeSportBase {
       Math.sin(this.camPitch),
       Math.cos(this.camYaw) * Math.cos(this.camPitch)
     ).multiplyScalar(this.camDist);
-    this.ctx.camera.position.lerp(target.clone().add(off), Math.min(1, dt * 9));
+    const desired = target.clone().add(off);
+    this.resolveCameraCollision(target, desired);
+    this.ctx.camera.position.lerp(desired, Math.min(1, dt * 9));
     this.ctx.camera.lookAt(target);
+    this.applyShake(dt, target);
   }
 
   snapCamera() {
@@ -196,20 +202,102 @@ class FreeSportBase {
       Math.sin(this.camPitch),
       Math.cos(this.camYaw) * Math.cos(this.camPitch)
     ).multiplyScalar(this.camDist);
-    this.ctx.camera.position.copy(target.clone().add(off));
+    const desired = target.clone().add(off);
+    this.resolveCameraCollision(target, desired);
+    this.ctx.camera.position.copy(desired);
     this.ctx.camera.lookAt(target);
   }
 
+  /** 防止相机穿入看台/树木等大型物体，并保持在地面之上 */
+  resolveCameraCollision(target, desired) {
+    desired.y = Math.max(desired.y, 0.7);
+    const blockers = this.ctx.world && this.ctx.world.cameraBlockers;
+    if (!blockers || !blockers.length) return;
+    const dir = desired.clone().sub(target);
+    const dist = dir.length();
+    if (dist < 0.01) return;
+    dir.divideScalar(dist);
+    this.raycaster.set(target, dir);
+    this.raycaster.far = dist;
+    const hits = this.raycaster.intersectObjects(blockers, true);
+    if (hits.length && hits[0].distance < dist - 0.05) {
+      desired.copy(target).addScaledVector(dir, Math.max(1.5, hits[0].distance - 0.35));
+    }
+  }
+
+  addShake(v) {
+    this.shake = Math.max(this.shake, v);
+  }
+
+  applyShake(dt, target) {
+    if (this.shake <= 0.001) return;
+    const k = this.shake;
+    this.ctx.camera.position.x += (Math.random() - 0.5) * k * 0.35;
+    this.ctx.camera.position.y += (Math.random() - 0.5) * k * 0.35;
+    this.ctx.camera.position.z += (Math.random() - 0.5) * k * 0.35;
+    this.ctx.camera.lookAt(target);
+    this.shake = Math.max(0, this.shake - dt * 1.8);
+  }
+
+  /** 命中粒子：一次性爆发，自动回收 */
+  spawnBurst(pos, color = 0xffffff, count = 18, speed = 4.2) {
+    const positions = new Float32Array(count * 3);
+    const vels = [];
+    for (let i = 0; i < count; i += 1) {
+      positions[i * 3] = pos.x;
+      positions[i * 3 + 1] = pos.y;
+      positions[i * 3 + 2] = pos.z;
+      const a = Math.random() * Math.PI * 2;
+      const up = 0.25 + Math.random() * 0.9;
+      vels.push(new THREE.Vector3(
+        Math.cos(a) * (0.4 + Math.random() * 0.6),
+        up,
+        Math.sin(a) * (0.4 + Math.random() * 0.6)
+      ).multiplyScalar(speed * (0.5 + Math.random() * 0.6)));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color, size: 0.11, transparent: true, opacity: 1, depthWrite: false
+    });
+    const points = new THREE.Points(geo, mat);
+    this.group.add(points);
+    this.fx.push({ points, geo, mat, vels, life: 0.7, max: 0.7 });
+  }
+
+  updateFx(dt) {
+    for (let i = this.fx.length - 1; i >= 0; i -= 1) {
+      const fx = this.fx[i];
+      fx.life -= dt;
+      const arr = fx.geo.attributes.position.array;
+      for (let k = 0; k < fx.vels.length; k += 1) {
+        const v = fx.vels[k];
+        v.y -= G * dt * 0.55;
+        arr[k * 3] += v.x * dt;
+        arr[k * 3 + 1] += v.y * dt;
+        arr[k * 3 + 2] += v.z * dt;
+      }
+      fx.geo.attributes.position.needsUpdate = true;
+      fx.mat.opacity = Math.max(0, fx.life / fx.max);
+      if (fx.life <= 0) {
+        this.group.remove(fx.points);
+        fx.geo.dispose();
+        fx.mat.dispose();
+        this.fx.splice(i, 1);
+      }
+    }
+  }
+
   /** 持球时球贴在角色前方（可带运球弹跳） */
-  heldBall(dt, offset, bounce = true) {
+  heldBall(dt, offset, bounce = true, baseY = 0.14) {
     const p = this.ctx.player.position;
     const f = this.ctx.player.facing;
-    let y = 0.14;
+    let y = baseY;
     if (bounce) {
       const t = performance.now() / 1000;
       const speed = Math.hypot(this.ctx.player.velocity.x, this.ctx.player.velocity.z);
       const freq = 4 + Math.min(speed, 9) * 0.55;
-      y = 0.14 + Math.abs(Math.sin(t * freq)) * 0.55;
+      y = baseY + Math.abs(Math.sin(t * freq)) * 0.55;
     }
     this.ball.position.set(p.x + Math.sin(f) * offset, y, p.z + Math.cos(f) * offset);
     this.ball.rotation.y += dt * 2;
@@ -242,6 +330,19 @@ class BasketballGame extends FreeSportBase {
     this.points = 2;
     this.targetHoop = null;
     this.perfect = { start: 0.3, end: 0.45 };
+    this.dribblePhase = 0;
+    this.netShake = 0;
+
+    // 投篮轨迹预览（虚线）
+    this.aimCount = 26;
+    const aimGeo = new THREE.BufferGeometry();
+    aimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.aimCount * 3), 3));
+    this.aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({
+      color: 0x8dffb0, dashSize: 0.22, gapSize: 0.14, transparent: true, opacity: 0.9
+    }));
+    this.aimLine.visible = false;
+    this.aimLine.frustumCulled = false;
+    this.group.add(this.aimLine);
   }
 
   enter() {
@@ -342,6 +443,7 @@ class BasketballGame extends FreeSportBase {
 
   shoot() {
     this.charging = false;
+    this.aimLine.visible = false;
     const p = this.ctx.player.position;
     const aimYaw = this.forwardYaw();
     this.ctx.player.facing = aimYaw;
@@ -405,18 +507,26 @@ class BasketballGame extends FreeSportBase {
     this.movePlayer(dt, input);
 
     if (this.ballState === 'held') {
-      if (this.charging) this.power = Math.min(1, this.power + dt / 1.3);
-      this.heldBall(dt, 0.52);
+      if (this.charging) {
+        this.power = Math.min(1, this.power + dt / 1.3);
+        this.heldBall(dt, 0.42, false, 1.42);
+      } else {
+        this.heldBall(dt, 0.52);
+        this.playDribble();
+      }
       const p = this.ctx.player.position;
       const aimYaw = this.forwardYaw();
       const p0 = new THREE.Vector3(p.x + Math.sin(aimYaw) * 0.4, 1.9, p.z + Math.cos(aimYaw) * 0.4);
       const calc = this.calcShot(p0, this.pickHoop(p0));
       this.perfect = { start: calc.perfectStart, end: calc.perfectEnd };
       this.ctx.ui.setPower(this.power, calc.perfectStart, calc.perfectEnd);
+      this.updateAimPreview();
     } else if (this.ballState === 'flying') {
+      this.aimLine.visible = false;
       this.stepBall(dt);
       this.checkBounds(dt);
     } else if (this.ballState === 'loose') {
+      this.aimLine.visible = false;
       this.stepLoose(dt);
       this.checkBounds(dt);
       if (this.farFromPlayer() < 1.25 && this.ball.position.y < 1.4) {
@@ -427,8 +537,81 @@ class BasketballGame extends FreeSportBase {
       }
     }
 
+    this.updateNetShake(dt);
     this.updateCamera(dt);
     this.syncTop();
+  }
+
+  /** 运球触地节奏音效 */
+  playDribble() {
+    const speed = Math.hypot(this.ctx.player.velocity.x, this.ctx.player.velocity.z);
+    const freq = 4 + Math.min(speed, 9) * 0.55;
+    const phase = Math.floor((performance.now() / 1000) * freq / Math.PI);
+    if (phase !== this.dribblePhase) {
+      this.dribblePhase = phase;
+      sfx.bounce();
+    }
+  }
+
+  /** 蓄力时显示抛物线预览 */
+  updateAimPreview() {
+    if (!this.charging) {
+      this.aimLine.visible = false;
+      return;
+    }
+    const p = this.ctx.player.position;
+    const aimYaw = this.forwardYaw();
+    const p0 = new THREE.Vector3(p.x + Math.sin(aimYaw) * 0.4, 1.9, p.z + Math.cos(aimYaw) * 0.4);
+    const hoop = this.pickHoop(p0);
+    const calc = this.calcShot(p0, hoop);
+    const inPerfect = Math.abs(this.power - calc.pPerfect) <= calc.tol;
+    const speed = inPerfect ? calc.vIdeal : lerp(calc.vMin, calc.vMax, this.power);
+    const yaw = hoop ? Math.atan2(hoop.x - p0.x, hoop.z - p0.z) : aimYaw;
+    const vh = speed * Math.cos(calc.theta);
+    const v = new THREE.Vector3(Math.sin(yaw) * vh, speed * Math.sin(calc.theta), Math.cos(yaw) * vh);
+    const arr = this.aimLine.geometry.attributes.position.array;
+    const step = 0.075;
+    let x = p0.x;
+    let y = p0.y;
+    let z = p0.z;
+    const vy0 = v.y;
+    for (let i = 0; i < this.aimCount; i += 1) {
+      const t = i * step;
+      arr[i * 3] = x + v.x * t;
+      arr[i * 3 + 1] = Math.max(0.1, y + vy0 * t - 0.5 * G * t * t);
+      arr[i * 3 + 2] = z + v.z * t;
+    }
+    this.aimLine.geometry.attributes.position.needsUpdate = true;
+    this.aimLine.computeLineDistances();
+    this.aimLine.visible = true;
+  }
+
+  /** 进球后篮网晃动 */
+  updateNetShake(dt) {
+    const nets = this.ctx.world && this.ctx.world.basketballNets;
+    if (!nets || !nets.length) {
+      this.netShake = 0;
+      return;
+    }
+    const target = this.targetHoop;
+    let best = nets[0];
+    let bestD = Infinity;
+    const tmp = new THREE.Vector3();
+    nets.forEach((n) => {
+      n.getWorldPosition(tmp);
+      const d = Math.hypot(tmp.x - (target ? target.x : 0), tmp.z - (target ? target.z : 0));
+      if (d < bestD) { bestD = d; best = n; }
+    });
+    if (this.netShake > 0) {
+      this.netShake = Math.max(0, this.netShake - dt);
+      const k = this.netShake / 0.7;
+      const t = performance.now() / 1000;
+      best.scale.y = 1 + Math.sin(t * 34) * 0.16 * k;
+      best.rotation.z = Math.sin(t * 26) * 0.12 * k;
+    } else if (best.scale.y !== 1) {
+      best.scale.y = 1;
+      best.rotation.z = 0;
+    }
   }
 
   stepBall(dt) {
@@ -450,14 +633,29 @@ class BasketballGame extends FreeSportBase {
   }
 
   checkRim(prev) {
+    const b = this.ball.position;
     for (const h of this.hoops) {
-      if (prev.y > h.y && this.ball.position.y <= h.y && this.ballVel.y < 0) {
-        const dist = Math.hypot(this.ball.position.x - h.x, this.ball.position.z - h.z);
-        if (dist < 0.28) {
-          this.onScored();
-          return;
-        }
-        if (dist < 0.42) {
+      const dxh = b.x - h.x;
+      const dzh = b.z - h.z;
+      const dist = Math.hypot(dxh, dzh);
+      // 进球：从上往下穿过篮圈内部
+      if (prev.y > h.y && b.y <= h.y && this.ballVel.y < 0 && dist < 0.2) {
+        this.onScored();
+        return;
+      }
+      // 篮圈圆环碰撞：球心接近圈沿时反弹
+      if (Math.abs(b.y - h.y) < 0.14 && dist > 0.19 && dist < 0.36) {
+        const nx = dxh / (dist || 1);
+        const nz = dzh / (dist || 1);
+        const vn = this.ballVel.x * nx + this.ballVel.z * nz;
+        if (vn < 0) {
+          this.ballVel.x -= 1.75 * vn * nx;
+          this.ballVel.z -= 1.75 * vn * nz;
+          this.ballVel.y = Math.abs(this.ballVel.y) * 0.45 + 0.7;
+          b.x = h.x + nx * 0.36;
+          b.z = h.z + nz * 0.36;
+          sfx.bounce();
+          this.addShake(0.18);
           const now = performance.now();
           if (now - this.lastHitToast > 900) {
             this.lastHitToast = now;
@@ -534,6 +732,10 @@ class BasketballGame extends FreeSportBase {
     this.made += 1;
     this.streak += 1;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
+    this.netShake = 0.7;
+    this.addShake(0.5);
+    const h = this.targetHoop || this.hoops[0];
+    this.spawnBurst(new THREE.Vector3(h.x, Math.max(2.6, h.y - 0.2), h.z), 0xffd08a, 24, 5.2);
     sfx.score();
     this.ctx.ui.toast(this.points === 3 ? '三分命中！ +3' : '进球！ +2', 'good');
     this.syncTop();
@@ -765,8 +967,22 @@ class FootballGame extends FreeSportBase {
 
     if (this.ballState === 'held') {
       if (this.charging) this.power = Math.min(1, this.power + dt / 1.45);
-      this.heldBall(dt, 0.55, false);
-      this.ball.position.y = 0.12;
+      // 带球：球略带惯性跟随脚边，并有触球节奏
+      const p = this.ctx.player.position;
+      const f = this.ctx.player.facing;
+      const tx = p.x + Math.sin(f) * 0.55;
+      const tz = p.z + Math.cos(f) * 0.55;
+      const follow = 1 - Math.exp(-dt * 11);
+      this.ball.position.x += (tx - this.ball.position.x) * follow;
+      this.ball.position.z += (tz - this.ball.position.z) * follow;
+      const speed = Math.hypot(this.ctx.player.velocity.x, this.ctx.player.velocity.z);
+      this.ball.position.y = 0.12 + (speed > 1 ? Math.abs(Math.sin(performance.now() / 1000 * 7)) * 0.08 : 0);
+      this.ball.rotation.x += Math.max(0, speed) * dt * 2.4;
+      this.touchTimer = (this.touchTimer || 0) - dt;
+      if (speed > 1.2 && this.touchTimer <= 0) {
+        this.touchTimer = 0.34;
+        sfx.step();
+      }
       this.ctx.ui.setPower(this.power, null, null);
     } else if (this.ballState === 'flying') {
       this.stepBall(dt);
@@ -854,8 +1070,24 @@ class FootballGame extends FreeSportBase {
         const k = (prev.z - goal.z) / (prev.z - this.ball.position.z);
         const cx = lerp(prev.x, this.ball.position.x, k);
         const cy = lerp(prev.y, this.ball.position.y, k);
+        const half = this.goalWidth / 2;
+        // 门柱与横梁碰撞
+        const onPost = (Math.abs(cx - (goal.x - half)) < 0.14 || Math.abs(cx - (goal.x + half)) < 0.14)
+          && cy < this.goalHeight + 0.1;
+        const onBar = Math.abs(cy - this.goalHeight) < 0.12 && Math.abs(cx - goal.x) < half + 0.1;
+        if (onPost || onBar) {
+          this.ballVel.z *= -0.5;
+          this.ballVel.x *= 0.6;
+          this.ballVel.y = Math.abs(this.ballVel.y) * 0.5 + 0.5;
+          this.ball.position.z = goal.z + (goal.dir === -1 ? 0.3 : -0.3);
+          sfx.bounce();
+          this.addShake(0.12);
+          this.ctx.ui.toast('击中门柱！', 'warn');
+          this.syncTip();
+          return;
+        }
         if (Math.abs(cx - goal.x) < this.goalWidth / 2 - 0.08 && cy > 0 && cy < this.goalHeight - 0.03) {
-          this.onGoal();
+          this.onGoal(goal);
           return;
         }
         this.ballState = 'loose';
@@ -904,8 +1136,10 @@ class FootballGame extends FreeSportBase {
     if (out && this.pendingReturn < 0) this.pendingReturn = 2.2;
   }
 
-  onGoal() {
+  onGoal(goal) {
     this.score += 1;
+    this.addShake(0.5);
+    if (goal) this.spawnBurst(new THREE.Vector3(goal.x, this.goalHeight * 0.55, goal.z), 0x7cfc9b, 24, 5);
     sfx.score();
     this.ctx.ui.toast('进球！漂亮！', 'good');
     this.ballState = 'loose';
@@ -954,8 +1188,10 @@ class BadmintonGame extends FreeSportBase {
     this.L = L;
     this.playerScore = 0;
     this.aiScore = 0;
-    this.targetScore = 7;
+    this.targetScore = 11;
     this.lastHitter = 'player';
+    this.server = 'player';
+    this.input = {};
     this.pointTimer = 0;
     this.aiCooldown = 0;
     this.ballState = 'serve';
@@ -978,7 +1214,7 @@ class BadmintonGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(false);
     ui.setPower(0, null, null);
-    ui.sportTip('按左键发球 · WASD 移动 · 球靠近时按左键挥拍');
+    ui.sportTip('按左键发球 · WASD 移动 · 靠近球按左键挥拍 · Shift 扣杀 / F 挑高球');
     this.syncTop();
   }
 
@@ -996,7 +1232,7 @@ class BadmintonGame extends FreeSportBase {
     this.ctx.ui.sportTop({
       icon: '🏸',
       name: '羽毛球对打',
-      sub: `7 分制 · 你 ${this.playerScore} : ${this.aiScore} 对手`,
+      sub: `11 分制 · 你 ${this.playerScore} : ${this.aiScore} 对手 · ${this.server === 'player' ? '你发球' : '对手发球'}`,
       score: `${this.playerScore} : ${this.aiScore}`,
       scoreLabel: ''
     });
@@ -1036,10 +1272,11 @@ class BadmintonGame extends FreeSportBase {
 
   launch(p0, target, time) {
     this.ball.position.copy(p0);
+    // 初速度补偿空气阻力，使球更接近目标落点
     this.ballVel.set(
-      (target.x - p0.x) / time,
-      (target.y - p0.y + 0.5 * G * time * time) / time,
-      (target.z - p0.z) / time
+      ((target.x - p0.x) / time) * 1.22,
+      ((target.y - p0.y + 0.5 * G * time * time) / time) * 1.12,
+      ((target.z - p0.z) / time) * 1.22
     );
   }
 
@@ -1061,39 +1298,65 @@ class BadmintonGame extends FreeSportBase {
   }
 
   doPlayerHit() {
-    const p0 = this.ball.position.clone();
+    const b = this.ball.position;
+    const p0 = b.clone();
     const forward = this.forwardYaw();
-    const aimZ = clamp(Math.cos(forward) * 3.2, -2.6, 2.6);
-    const target = new THREE.Vector3(
-      rand(4.6, 7.2),
-      rand(0.9, 1.5),
-      this.L.center.z + aimZ + rand(-0.6, 0.6)
-    );
-    this.launch(p0, target, rand(0.95, 1.1));
+    const p = this.ctx.player.position;
+    const reach = Math.hypot(b.x - p.x, b.z - p.z);
+    const smash = !!this.input.smash && b.y > 1.2;
+    const lift = !!this.input.lift;
+    let target;
+    let time;
+    if (smash) {
+      target = new THREE.Vector3(rand(3.0, 4.6), rand(0.7, 1.3), this.L.center.z + rand(-2.2, 2.2));
+      time = rand(0.5, 0.62);
+    } else if (lift) {
+      target = new THREE.Vector3(rand(7.0, 8.4), rand(2.4, 3.1), this.L.center.z + rand(-2.4, 2.4));
+      time = rand(1.4, 1.6);
+    } else {
+      const aimZ = clamp(Math.cos(forward) * 3.2, -2.6, 2.6);
+      const weak = reach > 1.85;
+      target = new THREE.Vector3(
+        rand(4.6, 7.2),
+        rand(0.9, 1.5),
+        this.L.center.z + aimZ * (weak ? 0.7 : 1) + rand(-0.6, 0.6)
+      );
+      time = rand(0.95, 1.1) + (weak ? 0.2 : 0);
+    }
+    this.launch(p0, target, time);
     this.lastHitter = 'player';
     this.ctx.player.playSwing();
-    spendStamina(2);
+    if (smash) {
+      this.addShake(0.3);
+      this.spawnBurst(p0, 0xfff2c0, 12, 3.4);
+    } else if (reach > 1.85) {
+      this.ctx.ui.toast('勉强够到！', 'warn');
+    }
+    spendStamina(smash ? 4 : 2);
     sfx.whoosh();
     this.syncTip();
   }
 
   aiHit() {
+    const lv = state.skills.badminton.level;
     const p0 = this.ball.position.clone();
-    const miss = Math.random() < 0.08;
+    const miss = Math.random() < Math.max(0.03, 0.14 - lv * 0.02);
+    const p = this.ctx.player.position;
+    const awayZ = clamp(
+      this.L.center.z + (p.z < this.L.center.z ? 2.4 : -2.4) + rand(-1.0, 1.0),
+      this.L.center.z - 3.8,
+      this.L.center.z + 3.8
+    );
     const target = miss
       ? new THREE.Vector3(
         rand(2.5, 7.5),
         rand(0.4, 1.1),
         this.L.center.z + (Math.random() < 0.5 ? -3.6 : 3.6)
       )
-      : new THREE.Vector3(
-        rand(-4.2, 0.4),
-        rand(0.9, 1.5),
-        this.L.center.z + rand(-2.2, 2.2)
-      );
+      : new THREE.Vector3(rand(-4.4, -0.2), rand(0.9, 1.5), awayZ);
     this.launch(p0, target, 1.0 + Math.random() * 0.2);
     this.lastHitter = 'ai';
-    this.aiCooldown = 0.5;
+    this.aiCooldown = Math.max(0.28, 0.5 - lv * 0.03);
     this.ai.playSwing();
     sfx.whoosh();
     this.syncTip();
@@ -1104,6 +1367,8 @@ class BadmintonGame extends FreeSportBase {
     const h = Math.min(dt, 0.05) / steps;
     for (let i = 0; i < steps; i += 1) {
       this.ballVel.y -= G * h;
+      // 羽毛球空气阻力：明显减速
+      this.ballVel.multiplyScalar(Math.exp(-0.42 * h));
       const prev = this.ball.position.clone();
       this.ball.position.addScaledVector(this.ballVel, h);
       this.ball.rotation.x += this.ballVel.length() * h * 1.2;
@@ -1161,6 +1426,7 @@ class BadmintonGame extends FreeSportBase {
     if (this.ballState === 'point') return;
     this.ballState = 'point';
     this.pointTimer = 1.4;
+    this.server = winner;
     if (winner === 'player') {
       this.playerScore += 1;
       sfx.score();
@@ -1179,9 +1445,24 @@ class BadmintonGame extends FreeSportBase {
   }
 
   resetServe() {
+    this.ballVel.set(0, 0, 0);
+    this.syncTop();
+    // 上一球得分方发球
+    if (this.server === 'ai' && this.ai) {
+      const b = this.ai.position;
+      this.ball.position.set(b.x - 0.45, 1.35, b.z);
+      this.ballState = 'rally';
+      this.lastHitter = 'ai';
+      this.aiCooldown = 0.1;
+      const target = new THREE.Vector3(rand(-4.4, -0.4), rand(0.9, 1.5), this.L.center.z + rand(-2, 2));
+      this.launch(this.ball.position.clone(), target, 1.05);
+      this.ai.playSwing();
+      sfx.whoosh();
+      this.syncTip();
+      return;
+    }
     this.ballState = 'serve';
     this.lastHitter = 'player';
-    this.ballVel.set(0, 0, 0);
     const p = this.ctx.player.position;
     const f = this.ctx.player.facing;
     this.ball.position.set(p.x + Math.sin(f) * 0.45, 1.35, p.z + Math.cos(f) * 0.45);
@@ -1200,8 +1481,9 @@ class BadmintonGame extends FreeSportBase {
     const dx = tx - this.ai.position.x;
     const dz = tz - this.ai.position.z;
     const dist = Math.hypot(dx, dz);
+    const aiSpeed = 3.4 + Math.min(8, state.skills.badminton.level) * 0.18;
     if (dist > 0.2) {
-      const step = Math.min(dist, 4.0 * dt);
+      const step = Math.min(dist, aiSpeed * dt);
       this.ai.position.x += dx / dist * step;
       this.ai.position.z += dz / dist * step;
     }
@@ -1213,7 +1495,7 @@ class BadmintonGame extends FreeSportBase {
       this.ai.facing = -Math.PI / 2;
       this.ai.body.rotation.y = -Math.PI / 2;
     }
-    this.ai.updateAnimation(dt, dist > 0.2 ? 4.0 : 0, 0);
+    this.ai.updateAnimation(dt, dist > 0.2 ? aiSpeed : 0, 0);
 
     this.aiCooldown = Math.max(0, this.aiCooldown - dt);
     if (this.ballState === 'rally' && this.lastHitter === 'player' && this.aiCooldown <= 0) {
@@ -1223,6 +1505,7 @@ class BadmintonGame extends FreeSportBase {
   }
 
   update(dt, input) {
+    this.input = input || {};
     this.movePlayer(dt, input);
     const p = this.ctx.player.position;
     p.x = clamp(p.x, -6.2, this.L.netX - 0.5);
@@ -1312,7 +1595,10 @@ export class SportsManager {
   }
 
   update(dt, input) {
-    if (this.current) this.current.update(dt, input || {});
+    if (this.current) {
+      this.current.update(dt, input || {});
+      if (this.current.updateFx) this.current.updateFx(dt);
+    }
   }
 
   onMouseDown() { if (this.current && this.current.onMouseDown) this.current.onMouseDown(); }

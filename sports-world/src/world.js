@@ -282,6 +282,7 @@ function makeHoop(scene, x, z, facingSouth = true) {
   const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.14, 0.42, 12, 3, true), netMat);
   net.position.set(0, 2.83, dir * 0.28);
   group.add(net);
+  group.userData.net = net;
 
   group.position.set(x, 0, z);
   scene.add(group);
@@ -362,6 +363,7 @@ function makeTree(scene, x, z, scale) {
   crown2.position.set(x + 0.6 * scale, 3.5 * scale, z - 0.4 * scale);
   crown2.castShadow = true;
   scene.add(crown2);
+  return [trunk, crown, crown2];
 }
 
 function makeStand(scene, x, z, rotationY, width, rows = 4) {
@@ -392,6 +394,8 @@ export class World {
     this.clouds = [];
     this.zones = [];
     this.npcs = [];
+    this.cameraBlockers = [];
+    this.basketballNets = [];
     this.clock = 0;
 
     this.buildSky();
@@ -548,13 +552,17 @@ export class World {
     this.scene.add(court);
 
     // 北端篮架
-    makeHoop(this.scene, L.hoop.x, L.backboardZ, true);
+    const northHoop = makeHoop(this.scene, L.hoop.x, L.backboardZ, true);
     // 南端篮架（装饰）
-    makeHoop(this.scene, L.center.x, L.center.z + L.length / 2 - 1.1, false);
+    const southHoop = makeHoop(this.scene, L.center.x, L.center.z + L.length / 2 - 1.1, false);
+    this.basketballNets.push(northHoop.userData.net, southHoop.userData.net);
+    this.cameraBlockers.push(northHoop, southHoop);
 
     // 场边看台
-    makeStand(this.scene, L.center.x - 11.5, L.center.z, Math.PI / 2, 20, 4);
-    makeStand(this.scene, L.center.x + 11.5, L.center.z, -Math.PI / 2, 20, 4);
+    this.cameraBlockers.push(
+      makeStand(this.scene, L.center.x - 11.5, L.center.z, Math.PI / 2, 20, 4),
+      makeStand(this.scene, L.center.x + 11.5, L.center.z, -Math.PI / 2, 20, 4)
+    );
 
     const sign = textSprite('🏀 篮球场', { scale: 5.2 });
     sign.position.set(L.center.x, 5.2, L.center.z + L.length / 2 - 1);
@@ -580,15 +588,18 @@ export class World {
     field.receiveShadow = true;
     this.scene.add(field);
 
-    makeGoal(this.scene);
+    const northGoal = makeGoal(this.scene);
 
     // 南端装饰球门
     const southGoal = makeGoal(this.scene);
     southGoal.position.set(L.goalX, 0, L.center.z + L.length / 2 - 0.2);
     southGoal.rotation.y = Math.PI;
+    this.cameraBlockers.push(northGoal, southGoal);
 
-    makeStand(this.scene, L.center.x - 16.5, L.center.z, Math.PI / 2, 26, 3);
-    makeStand(this.scene, L.center.x + 16.5, L.center.z, -Math.PI / 2, 26, 3);
+    this.cameraBlockers.push(
+      makeStand(this.scene, L.center.x - 16.5, L.center.z, Math.PI / 2, 26, 3),
+      makeStand(this.scene, L.center.x + 16.5, L.center.z, -Math.PI / 2, 26, 3)
+    );
 
     const sign = textSprite('⚽ 足球场', { scale: 5.2 });
     sign.position.set(L.center.x, 5.2, L.center.z + L.length / 2 - 2);
@@ -720,7 +731,9 @@ export class World {
       if (x > -62 && x < 64 && z > 38 && z < 62) continue;
       spots.push({ x, z, scale: 0.8 + Math.random() * 0.7 });
     }
-    spots.forEach((s) => makeTree(this.scene, s.x, s.z, s.scale));
+    spots.forEach((s) => {
+      this.cameraBlockers.push(...makeTree(this.scene, s.x, s.z, s.scale));
+    });
 
     // 云
     const cloudMat = new THREE.MeshStandardMaterial({

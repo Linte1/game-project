@@ -59,6 +59,7 @@ export class UI {
       rsLevelup: $('rs-levelup'),
       rsGrowth: $('rs-growth'),
       btnResultBack: $('btn-result-back'),
+      btnResultRetry: $('btn-result-retry'),
 
       skillsBody: $('skills-body'),
       questsBody: $('quests-body'),
@@ -106,6 +107,13 @@ export class UI {
       sfx.click();
       handlers.onResultBack && handlers.onResultBack();
     });
+
+    if (this.el.btnResultRetry) {
+      this.el.btnResultRetry.addEventListener('click', () => {
+        sfx.click();
+        handlers.onResultRetry && handlers.onResultRetry();
+      });
+    }
 
     this.el.btnResume.addEventListener('click', () => {
       sfx.click();
