@@ -1479,21 +1479,47 @@ class BadmintonGame extends FreeSportBase {
     } else if (this.ballState === 'point') {
       ui.sportTip('本球结束，准备下一球…');
     } else if (this.lastHitter === 'ai' && this.canPlayerHit()) {
-      ui.sportTip('球来了！按左键挥拍回球');
+      ui.sportTip('球在击球范围内！按左键挥拍');
     } else if (this.lastHitter === 'ai') {
-      ui.sportTip('移动到球的落点附近，准备挥拍');
+      ui.sportTip('跑到位再挥拍：靠近球、面向球、高度合适才能打到');
     } else {
       ui.sportTip('球飞向对手半场，准备下一拍');
     }
   }
 
+  /**
+   * 击球判定：返回 'perfect' | 'good' | 'weak' | null
+   * 收紧范围 + 方向扇区 + 高度窗口，让"一拍就中"不再发生
+   */
   canPlayerHit() {
-    if (this.ballState !== 'rally' || this.lastHitter !== 'ai') return false;
+    if (this.ballState !== 'rally' || this.lastHitter !== 'ai') return null;
     const b = this.ball.position;
     const p = this.ctx.player.position;
-    return b.x < this.L.netX + 0.4
-      && b.y < 2.9 && b.y > 0.1
-      && Math.hypot(b.x - p.x, b.z - p.z) < 2.3;
+
+    // 球必须在玩家半场（不能隔网打）
+    if (b.x > this.L.netX + 0.3) return null;
+
+    // 高度窗口：0.35m ~ 2.35m（腰下到头顶略上方）
+    if (b.y < 0.35 || b.y > 2.35) return null;
+
+    // 水平距离：以身体中心为基准，收紧到 1.5m
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1.5) return null;
+
+    // 方向扇区：球必须在玩家前方 ±110°（背对球打不到）
+    const facing = this.ctx.player.facing;
+    const toBall = Math.atan2(dx, dz);
+    let diff = toBall - facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > 1.92) return null;
+
+    // 质量分档：近距离正前方=完美，中距离=正常，极限距离=勉强
+    if (dist < 0.65 && Math.abs(diff) < 0.6 && b.y > 0.6 && b.y < 2.0) return 'perfect';
+    if (dist < 1.0) return 'good';
+    return 'weak';
   }
 
   onMouseDown() {
@@ -1501,10 +1527,14 @@ class BadmintonGame extends FreeSportBase {
       this.doServe();
       return;
     }
-    if (this.canPlayerHit()) {
-      this.doPlayerHit();
+    const quality = this.canPlayerHit();
+    if (quality) {
+      this.doPlayerHit(quality);
       return;
     }
+    // 空挥：始终播放动画，给玩家"没打到"的即时反馈
+    this.ctx.player.playSwing();
+    sfx.whoosh();
     this.tryFake();
   }
 
@@ -1552,7 +1582,7 @@ class BadmintonGame extends FreeSportBase {
     this.syncTip();
   }
 
-  doPlayerHit() {
+  doPlayerHit(quality = 'good') {
     const b = this.ball.position;
     const p0 = b.clone();
     const forward = this.forwardYaw();
@@ -1562,6 +1592,8 @@ class BadmintonGame extends FreeSportBase {
     const lift = !!this.input.lift;
     // 网前 + W：放小球，让球刚过网就下落
     const drop = !!this.input.forward && this.input.forward > 0.5 && (this.L.netX - p.x) < 1.9;
+    const perfect = quality === 'perfect';
+    const weak = quality === 'weak';
     let target;
     let time;
     if (drop) {
@@ -1573,27 +1605,31 @@ class BadmintonGame extends FreeSportBase {
       time = rand(0.95, 1.1);
     } else if (smash) {
       target = new THREE.Vector3(rand(3.0, 4.6), rand(0.7, 1.3), this.L.center.z + rand(-2.2, 2.2));
-      time = rand(0.5, 0.62);
+      time = perfect ? rand(0.38, 0.46) : rand(0.5, 0.62);
     } else if (lift) {
       target = new THREE.Vector3(rand(7.0, 8.4), rand(2.4, 3.1), this.L.center.z + rand(-2.4, 2.4));
       time = rand(1.4, 1.6);
     } else {
       const aimZ = clamp(Math.cos(forward) * 3.2, -2.6, 2.6);
-      const weak = reach > 1.85;
+      // 勉强击球可能下网或出界
+      const mishit = weak && Math.random() < 0.22;
       target = new THREE.Vector3(
-        rand(4.6, 7.2),
-        rand(0.9, 1.5),
+        mishit ? this.L.netX + rand(-0.2, 0.6) : rand(4.6, 7.2),
+        mishit ? rand(0.15, 0.55) : rand(0.9, 1.5),
         this.L.center.z + aimZ * (weak ? 0.7 : 1) + rand(-0.6, 0.6)
       );
-      time = rand(0.95, 1.1) + (weak ? 0.2 : 0);
+      time = rand(0.95, 1.1) + (weak ? 0.2 : 0) - (perfect ? 0.12 : 0);
     }
     this.launch(p0, target, time);
     this.lastHitter = 'player';
     this.ctx.player.playSwing();
     if (smash) {
-      this.addShake(0.3);
-      this.spawnBurst(p0, 0xfff2c0, 12, 3.4);
-    } else if (reach > 1.85) {
+      this.addShake(perfect ? 0.45 : 0.3);
+      this.spawnBurst(p0, 0xfff2c0, perfect ? 20 : 12, perfect ? 4.2 : 3.4);
+    } else if (perfect) {
+      this.spawnBurst(p0, 0xaaffcc, 8, 2.2);
+      this.ctx.ui.toast('完美击球！', 'good');
+    } else if (weak) {
       this.ctx.ui.toast('勉强够到！', 'warn');
     }
     spendStamina(smash ? 4 : 2);

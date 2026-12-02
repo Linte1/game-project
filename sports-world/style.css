@@ -560,3 +560,58 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
   background: rgba(40, 70, 120, 0.45); border-color: rgba(140, 180, 255, 0.35); color: #cfe1ff;
 }
 .tbtn:active { filter: brightness(1.25); }
+
+/* ===================== 竖屏提示：要求横屏 ===================== */
+#rotate-hint {
+  display: none;
+  position: fixed; inset: 0; z-index: 999;
+  background: #0a1220;
+  flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 16px;
+}
+.rotate-phone {
+  width: 60px; height: 100px;
+  border: 3px solid #7ab8ff; border-radius: 10px;
+  position: relative;
+  animation: rotatePhone 2s ease-in-out infinite;
+}
+.rotate-phone::before {
+  content: '';
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+  width: 16px; height: 3px; background: #7ab8ff; border-radius: 2px;
+}
+.rotate-phone::after {
+  content: '';
+  position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 20px; border: 2px solid #7ab8ff; border-radius: 50%;
+}
+@keyframes rotatePhone {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 70% { transform: rotate(90deg); }
+  100% { transform: rotate(90deg); }
+}
+.rotate-text { font-size: 22px; font-weight: 700; color: #e0ecff; }
+.rotate-sub { font-size: 13px; color: #7a9ab8; }
+
+/* 竖屏 + 触屏设备：显示横屏提示 */
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate-hint { display: flex; }
+}
+
+/* 横屏低高度适配：压缩 HUD 让小屏手机也能看清 */
+@media (orientation: landscape) and (max-height: 500px) {
+  #hud-profile { transform: scale(0.78); transform-origin: top left; }
+  #hud-stats { transform: scale(0.78); transform-origin: top right; }
+  #quest-tracker { display: none; }
+  #minimap-wrap { transform: scale(0.75); transform-origin: top right; }
+  #hud-help { display: none; }
+  #sport-top { transform: scale(0.82); transform-origin: top center; }
+  #sport-tip { font-size: 11px; padding: 6px 14px; bottom: 8px; }
+  #touch-stick { width: 96px; height: 96px; left: 14px; bottom: 14px; }
+  #touch-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  .tbtn { width: 64px; height: 64px; font-size: 13px; }
+  .tbtn.small { width: 44px; height: 44px; font-size: 10px; }
+  #touch-buttons { gap: 8px; right: 12px; bottom: 14px; }
+  #power-wrap { width: 50vw; bottom: 70px; }
+  #sport-exit { font-size: 10px; bottom: 4px; }
+}

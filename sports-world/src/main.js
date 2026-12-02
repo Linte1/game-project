@@ -10,6 +10,18 @@ import { initAudio, sfx, startMusic, setMusicDucked } from './audio.js';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+
+// 移动端：尝试锁定横屏（需要用户交互后才能生效）
+if (isTouch) {
+  const tryLockLandscape = () => {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  };
+  document.addEventListener('touchstart', tryLockLandscape, { once: true });
+  document.addEventListener('click', tryLockLandscape, { once: true });
+}
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
