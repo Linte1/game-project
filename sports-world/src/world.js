@@ -396,6 +396,7 @@ export class World {
     this.npcs = [];
     this.cameraBlockers = [];
     this.basketballNets = [];
+    this.stands = [];
     this.clock = 0;
     // 昼夜与天气
     this.dayTime = 55;
@@ -415,6 +416,7 @@ export class World {
     this.buildBasketball();
     this.buildFootball();
     this.buildBadminton();
+    this.buildCrowd();
     this.buildDecor();
     this.buildNpc();
     this.buildRain();
@@ -594,10 +596,8 @@ export class World {
     this.cameraBlockers.push(northHoop, southHoop);
 
     // 场边看台
-    this.cameraBlockers.push(
-      makeStand(this.scene, L.center.x - 11.5, L.center.z, Math.PI / 2, 20, 4),
-      makeStand(this.scene, L.center.x + 11.5, L.center.z, -Math.PI / 2, 20, 4)
-    );
+    this.addStand(L.center.x - 11.5, L.center.z, Math.PI / 2, 20, 4);
+    this.addStand(L.center.x + 11.5, L.center.z, -Math.PI / 2, 20, 4);
 
     const sign = textSprite('🏀 篮球场', { scale: 5.2 });
     sign.position.set(L.center.x, 5.2, L.center.z + L.length / 2 - 1);
@@ -631,10 +631,8 @@ export class World {
     southGoal.rotation.y = Math.PI;
     this.cameraBlockers.push(northGoal, southGoal);
 
-    this.cameraBlockers.push(
-      makeStand(this.scene, L.center.x - 16.5, L.center.z, Math.PI / 2, 26, 3),
-      makeStand(this.scene, L.center.x + 16.5, L.center.z, -Math.PI / 2, 26, 3)
-    );
+    this.addStand(L.center.x - 16.5, L.center.z, Math.PI / 2, 26, 3);
+    this.addStand(L.center.x + 16.5, L.center.z, -Math.PI / 2, 26, 3);
 
     const sign = textSprite('⚽ 足球场', { scale: 5.2 });
     sign.position.set(L.center.x, 5.2, L.center.z + L.length / 2 - 2);
@@ -737,7 +735,7 @@ export class World {
     tape.position.set(L.netX, L.netHeight, L.center.z);
     this.scene.add(tape);
 
-    makeStand(this.scene, L.center.x, L.center.z + L.width / 2 + 9, Math.PI, 26, 3);
+    this.addStand(L.center.x, L.center.z + L.width / 2 + 9, Math.PI, 26, 3);
 
     const sign = textSprite('🏸 羽毛球场', { scale: 5.2 });
     sign.position.set(L.center.x - 9.5, 4.6, L.center.z - 3.5);
@@ -828,6 +826,83 @@ export class World {
     );
     boardLeg.position.set(3.2, 0.75, -7.5);
     this.scene.add(boardLeg);
+  }
+
+  addStand(x, z, rotationY, width, rows = 4) {
+    const stand = makeStand(this.scene, x, z, rotationY, width, rows);
+    this.cameraBlockers.push(stand);
+    this.stands.push({ x, z, rotationY, width, rows });
+    return stand;
+  }
+
+  /** 看台观众：InstancedMesh 批量渲染，整个观众席只占 2 个 draw call */
+  buildCrowd() {
+    const SHIRTS = [0x2f6fbd, 0xd9534f, 0xf0c75e, 0x4da86b, 0xe8eef7, 0x8a6bd1, 0x2f9fb5, 0xe07f3f];
+    const SKINS = [0xf2c79b, 0xe3b183, 0xc98c5f, 0xa9744c, 0x8a5a3b, 0xf7d7b5];
+    const seats = [];
+
+    this.stands.forEach((stand) => {
+      const perRow = Math.max(3, Math.round(stand.width / 2.4));
+      const cos = Math.cos(stand.rotationY);
+      const sin = Math.sin(stand.rotationY);
+      for (let row = 0; row < stand.rows; row += 1) {
+        for (let i = 0; i < perRow; i += 1) {
+          if (Math.random() < 0.34) continue;
+          const lx = -stand.width / 2 + (i + 0.5) * (stand.width / perRow) + (Math.random() - 0.5) * 0.35;
+          const lz = -row * 1.0 - 0.05;
+          seats.push({
+            x: stand.x + lx * cos + lz * sin,
+            z: stand.z - lx * sin + lz * cos,
+            y: 0.445 + row * 0.45,
+            yaw: stand.rotationY + (Math.random() - 0.5) * 0.35,
+            shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0],
+            skin: SKINS[(Math.random() * SKINS.length) | 0],
+            scale: 0.9 + Math.random() * 0.18,
+            tilt: (Math.random() - 0.5) * 0.12
+          });
+        }
+      }
+    });
+
+    if (!seats.length) return;
+
+    const bodyGeo = new THREE.CylinderGeometry(0.13, 0.175, 0.54, 8);
+    bodyGeo.translate(0, 0.27, 0);
+    const shoulderGeo = new THREE.SphereGeometry(0.13, 8, 6);
+    shoulderGeo.scale(1.35, 0.42, 0.9);
+    shoulderGeo.translate(0, 0.5, 0);
+    const headGeo = new THREE.SphereGeometry(0.112, 8, 6);
+    headGeo.translate(0, 0.66, 0);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+
+    const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, seats.length);
+    const shoulders = new THREE.InstancedMesh(shoulderGeo, shoulderMat, seats.length);
+    const heads = new THREE.InstancedMesh(headGeo, headMat, seats.length);
+    const dummy = new THREE.Object3D();
+    dummy.rotation.order = 'YXZ';
+    const color = new THREE.Color();
+
+    seats.forEach((seat, i) => {
+      dummy.position.set(seat.x, seat.y, seat.z);
+      dummy.rotation.set(seat.tilt, seat.yaw, 0);
+      dummy.scale.setScalar(seat.scale);
+      dummy.updateMatrix();
+      bodies.setMatrixAt(i, dummy.matrix);
+      shoulders.setMatrixAt(i, dummy.matrix);
+      heads.setMatrixAt(i, dummy.matrix);
+      bodies.setColorAt(i, color.setHex(seat.shirt));
+      shoulders.setColorAt(i, color.setHex(seat.shirt));
+      heads.setColorAt(i, color.setHex(seat.skin));
+    });
+    bodies.instanceMatrix.needsUpdate = true;
+    shoulders.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
+    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+    if (shoulders.instanceColor) shoulders.instanceColor.needsUpdate = true;
+    if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+    this.scene.add(bodies, shoulders, heads);
   }
 
   zoneAt(pos) {
