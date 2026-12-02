@@ -1,0 +1,103 @@
+// 轻量 WebAudio 音效（无需外部音频文件）
+
+let ctx = null;
+let master = null;
+
+export function initAudio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.55;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+function tone(freq, dur, opts = {}) {
+  if (!ctx) return;
+  const {
+    type = 'sine', gain = 0.12, delay = 0, freqEnd = null, attack = 0.005
+  } = opts;
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g).connect(master);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+function noise(dur, opts = {}) {
+  if (!ctx) return;
+  const { gain = 0.1, delay = 0, freq = 1200, q = 1 } = opts;
+  const t0 = ctx.currentTime + delay;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(filter).connect(g).connect(master);
+  src.start(t0);
+  src.stop(t0 + dur);
+}
+
+export const sfx = {
+  click() { tone(620, 0.06, { type: 'triangle', gain: 0.09 }); },
+  hover() { tone(420, 0.04, { type: 'sine', gain: 0.04 }); },
+  whoosh() { noise(0.28, { gain: 0.16, freq: 900, q: 0.8 }); },
+  shoot() {
+    sfx.whoosh();
+    tone(180, 0.18, { type: 'sine', gain: 0.1, freqEnd: 90 });
+  },
+  score() {
+    tone(660, 0.12, { type: 'triangle', gain: 0.14 });
+    tone(880, 0.14, { type: 'triangle', gain: 0.12, delay: 0.08 });
+    tone(1180, 0.24, { type: 'triangle', gain: 0.1, delay: 0.17 });
+  },
+  miss() {
+    tone(240, 0.16, { type: 'sawtooth', gain: 0.07, freqEnd: 150 });
+    noise(0.12, { gain: 0.08, freq: 500 });
+  },
+  bounce() {
+    tone(120, 0.09, { type: 'sine', gain: 0.1, freqEnd: 70 });
+  },
+  kick() {
+    noise(0.1, { gain: 0.16, freq: 300, q: 0.6 });
+    tone(90, 0.16, { type: 'sine', gain: 0.18, freqEnd: 50 });
+  },
+  whistle() {
+    tone(1900, 0.28, { type: 'square', gain: 0.05 });
+    tone(2300, 0.28, { type: 'square', gain: 0.03, delay: 0.02 });
+  },
+  step() {
+    noise(0.045, { gain: 0.035, freq: 380 + Math.random() * 160, q: 0.7 });
+  },
+  levelup() {
+    [523, 659, 784, 1046].forEach((f, i) => {
+      tone(f, 0.2, { type: 'triangle', gain: 0.1, delay: i * 0.09 });
+    });
+  },
+  quest() {
+    [440, 554, 659, 880].forEach((f, i) => {
+      tone(f, 0.55, { type: 'sine', gain: 0.075, delay: i * 0.13 });
+    });
+  },
+  countdown(final) {
+    tone(final ? 900 : 460, final ? 0.4 : 0.14, { type: 'square', gain: final ? 0.1 : 0.07 });
+  }
+};

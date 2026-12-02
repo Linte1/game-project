@@ -1,0 +1,450 @@
+// 界面控制：HUD、通知、项目选择、技能/任务面板、训练结算、小地图
+
+import {
+  state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
+  activeQuest, questStatus, expNeed
+} from './state.js';
+import { LAYOUT } from './world.js';
+import { sfx } from './audio.js';
+
+export class UI {
+  constructor() {
+    this.selectedSport = null;
+    this.handlers = {};
+    this.lastPrompt = null;
+    this.cache();
+  }
+
+  cache() {
+    const $ = (id) => document.getElementById(id);
+    this.el = {
+      hud: $('hud'),
+      sportHud: $('sport-hud'),
+      startScreen: $('start-screen'),
+      selectScreen: $('select-screen'),
+      resultScreen: $('result-screen'),
+      panelSkills: $('panel-skills'),
+      panelQuests: $('panel-quests'),
+      pauseScreen: $('pause-screen'),
+      toasts: $('toasts'),
+
+      txtTitle: $('txt-title'),
+      txtGrowthLv: $('txt-growth-lv'),
+      barGrowth: $('bar-growth'),
+      txtGrowthNum: $('txt-growth-num'),
+      hudMainSport: $('hud-main-sport'),
+      barStamina: $('bar-stamina'),
+      txtStamina: $('txt-stamina'),
+      txtSkillLabel: $('txt-skill-label'),
+      barSkill: $('bar-skill'),
+      txtSkill: $('txt-skill'),
+
+      qtName: $('qt-name'),
+      qtDesc: $('qt-desc'),
+      qtReward: $('qt-reward'),
+      minimap: $('minimap'),
+      prompt: $('interact-prompt'),
+      promptText: $('interact-text'),
+
+      btnStart: $('btn-start'),
+      btnSelectConfirm: $('btn-select-confirm'),
+      sportCards: document.querySelectorAll('.sport-card'),
+
+      rsIcon: $('rs-icon'),
+      rsTitle: $('rs-title'),
+      rsGrade: $('rs-grade'),
+      rsStats: $('rs-stats'),
+      rsExp: $('rs-exp'),
+      rsLevelupRow: $('rs-levelup-row'),
+      rsLevelup: $('rs-levelup'),
+      rsGrowth: $('rs-growth'),
+      btnResultBack: $('btn-result-back'),
+
+      skillsBody: $('skills-body'),
+      questsBody: $('quests-body'),
+
+      pauseScreen: $('pause-screen'),
+      btnResume: $('btn-resume'),
+      btnReset: $('btn-reset'),
+
+      spIcon: $('sp-icon'),
+      spName: $('sp-name'),
+      spSub: $('sp-sub'),
+      spScore: $('sp-score'),
+      sportTip: $('sport-tip'),
+      powerWrap: $('power-wrap'),
+      pwFill: $('pw-fill'),
+      pwMarker: $('pw-marker'),
+      pwPerfect: $('pw-perfect'),
+      pwValue: $('pw-value'),
+      sprintHud: $('sprint-hud'),
+      keyA: $('key-a'),
+      keyD: $('key-d'),
+      cadenceFill: $('cadence-fill'),
+      sprintDist: $('sprint-dist'),
+      countdown: $('countdown'),
+      aimReticle: $('aim-reticle')
+    };
+  }
+
+  bind(handlers) {
+    this.handlers = handlers;
+    this.el.btnStart.addEventListener('click', () => { sfx.click(); handlers.onStart && handlers.onStart(); });
+
+    this.el.sportCards.forEach((card) => {
+      card.addEventListener('click', () => this.selectSport(card.dataset.sport));
+      card.addEventListener('mouseenter', () => sfx.hover());
+    });
+
+    this.el.btnSelectConfirm.addEventListener('click', () => {
+      if (!this.selectedSport) return;
+      sfx.click();
+      handlers.onSelect && handlers.onSelect(this.selectedSport);
+    });
+
+    this.el.btnResultBack.addEventListener('click', () => {
+      sfx.click();
+      handlers.onResultBack && handlers.onResultBack();
+    });
+
+    this.el.btnResume.addEventListener('click', () => {
+      sfx.click();
+      handlers.onResume && handlers.onResume();
+    });
+
+    this.el.btnReset.addEventListener('click', () => {
+      sfx.click();
+      handlers.onReset && handlers.onReset();
+    });
+
+    document.querySelectorAll('.panel-close').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        handlers.onClosePanel && handlers.onClosePanel(btn.dataset.close);
+      });
+    });
+  }
+
+  selectSport(id) {
+    this.selectedSport = id;
+    this.el.sportCards.forEach((card) => {
+      card.classList.toggle('selected', card.dataset.sport === id);
+    });
+    this.el.btnSelectConfirm.disabled = false;
+    sfx.click();
+  }
+
+  /* ===================== 界面切换 ===================== */
+
+  showStart(show, hasSave = false) {
+    this.el.startScreen.classList.toggle('hidden', !show);
+    this.el.btnStart.textContent = hasSave ? '继续运动生涯' : '进入体育公园';
+  }
+
+  showSelect(show) {
+    this.el.selectScreen.classList.toggle('hidden', !show);
+    if (show) {
+      this.selectedSport = null;
+      this.el.btnSelectConfirm.disabled = true;
+      this.el.sportCards.forEach((c) => c.classList.remove('selected'));
+    }
+  }
+
+  showHud(show) {
+    this.el.hud.classList.toggle('hidden', !show);
+  }
+
+  showSportHud(show) {
+    this.el.sportHud.classList.toggle('hidden', !show);
+    this.el.hud.classList.toggle('hidden', show);
+  }
+
+  hideSportUI() {
+    this.el.sportHud.classList.add('hidden');
+    this.el.powerWrap.classList.add('hidden');
+    this.el.sprintHud.classList.add('hidden');
+    this.el.countdown.classList.add('hidden');
+    this.el.aimReticle.classList.add('hidden');
+  }
+
+  showPause(show) {
+    this.el.pauseScreen.classList.toggle('hidden', !show);
+  }
+
+  showResult(data) {
+    this.el.resultScreen.classList.remove('hidden');
+    this.el.rsIcon.textContent = data.icon || '🏆';
+    this.el.rsTitle.textContent = data.title || '训练结束';
+    this.el.rsGrade.textContent = data.grade || 'C';
+    this.el.rsStats.innerHTML = (data.stats || []).map((s) => (
+      `<div class="rs-stat"><b>${s.value}</b><span>${s.label}</span></div>`
+    )).join('');
+    this.el.rsExp.textContent = `+${data.expGained || 0}`;
+    this.el.rsGrowth.textContent = `+${data.growthGained || 0}`;
+    if (data.levelUp && data.levelUp.levelUp) {
+      this.el.rsLevelupRow.style.display = 'flex';
+      this.el.rsLevelup.textContent = `Lv.${data.levelUp.from} → Lv.${data.levelUp.to}`;
+    } else {
+      this.el.rsLevelupRow.style.display = 'none';
+    }
+  }
+
+  hideResult() {
+    this.el.resultScreen.classList.add('hidden');
+  }
+
+  /* ===================== 面板 ===================== */
+
+  showPanel(name) {
+    this.renderSkills();
+    this.renderQuests();
+    this.el.panelSkills.classList.toggle('hidden', name !== 'skills');
+    this.el.panelQuests.classList.toggle('hidden', name !== 'quests');
+  }
+
+  hidePanels() {
+    this.el.panelSkills.classList.add('hidden');
+    this.el.panelQuests.classList.add('hidden');
+  }
+
+  panelOpen() {
+    return !this.el.panelSkills.classList.contains('hidden')
+      || !this.el.panelQuests.classList.contains('hidden');
+  }
+
+  renderSkills() {
+    this.el.skillsBody.innerHTML = SPORT_IDS.map((id) => {
+      const sp = SPORTS[id];
+      const pr = skillProgress(id);
+      const isMain = state.mainSport === id;
+      const best = id === 'sprint'
+        ? (state.skills.sprint.bestTime ? `${state.skills.sprint.bestTime.toFixed(2)} 秒` : '暂无记录')
+        : id === 'basketball'
+          ? `单场最高 ${state.stats.bestBasketball} 分`
+          : `单场最多 ${state.stats.bestFootball} 球`;
+      return `
+        <div class="skill-item ${isMain ? 'main' : ''}">
+          <div class="si-icon">${sp.icon}</div>
+          <div class="si-info">
+            <div class="si-top">
+              <span>${sp.name}</span>
+              <span class="si-lv">Lv.${pr.level}</span>
+              ${isMain ? '<span class="si-main-tag">主修</span>' : ''}
+            </div>
+            <div class="si-desc">${sp.desc} · ${best}</div>
+            <div class="si-bar"><div style="width:${(pr.ratio * 100).toFixed(1)}%"></div></div>
+            <div class="si-num">熟练度 ${pr.exp} / ${pr.need}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  renderQuests() {
+    this.el.questsBody.innerHTML = QUESTS.map((q, i) => {
+      const status = questStatus(i);
+      const icon = status === 'done' ? '✅' : status === 'active' ? '🎯' : '🔒';
+      return `
+        <div class="quest-item ${status}">
+          <div class="qi-status">${icon}</div>
+          <div class="qi-body">
+            <div class="qi-title">${q.title}</div>
+            <div class="qi-desc">${q.desc}</div>
+            <div class="qi-reward">奖励：成长 +${q.reward.growth}${q.reward.exp ? ` · 熟练度 +${q.reward.exp}` : ''}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ===================== HUD ===================== */
+
+  updateHud() {
+    const g = growthInfo();
+    this.el.txtTitle.textContent = g.title;
+    this.el.txtGrowthLv.textContent = `Lv.${g.level}`;
+    this.el.barGrowth.style.width = `${(g.ratio * 100).toFixed(1)}%`;
+    this.el.txtGrowthNum.textContent = `成长 ${g.cur} / ${g.need}`;
+
+    const sportId = state.mainSport || 'basketball';
+    const sp = SPORTS[sportId];
+    this.el.hudMainSport.textContent = state.mainSport
+      ? `主修项目：${sp.icon} ${sp.name}`
+      : '主修项目：未选择';
+
+    const max = 100 + (g.level - 1) * 6;
+    const staminaRatio = Math.max(0, Math.min(1, state.stamina / max));
+    this.el.barStamina.style.width = `${(staminaRatio * 100).toFixed(1)}%`;
+    this.el.barStamina.classList.toggle('low', staminaRatio < 0.25);
+    this.el.txtStamina.textContent = `${Math.round(state.stamina)}`;
+
+    const pr = skillProgress(sportId);
+    this.el.txtSkillLabel.textContent = `${sp.icon} ${sp.name}熟练度`;
+    this.el.barSkill.style.width = `${(pr.ratio * 100).toFixed(1)}%`;
+    this.el.txtSkill.textContent = `Lv.${pr.level}`;
+
+    const q = activeQuest();
+    if (q) {
+      this.el.qtName.textContent = q.title;
+      this.el.qtDesc.textContent = q.desc;
+      this.el.qtReward.textContent = `奖励：成长 +${q.reward.growth}${q.reward.exp ? ` · 熟练度 +${q.reward.exp}` : ''}`;
+    } else {
+      this.el.qtName.textContent = '主线已全部完成';
+      this.el.qtDesc.textContent = '你已经是体育公园的传奇。';
+      this.el.qtReward.textContent = '继续自由训练，冲击更高技能等级';
+    }
+  }
+
+  setPrompt(text) {
+    if (text === this.lastPrompt) return;
+    this.lastPrompt = text;
+    if (!text) {
+      this.el.prompt.classList.add('hidden');
+    } else {
+      this.el.prompt.classList.remove('hidden');
+      this.el.promptText.textContent = text;
+    }
+  }
+
+  drawMinimap(player, npcPos) {
+    const c = this.el.minimap;
+    const g = c.getContext('2d');
+    const W = c.width;
+    const H = c.height;
+    const scale = W / 300;
+    const cx = W / 2;
+    const cy = H / 2;
+    const px = (x) => cx + x * scale;
+    const pz = (z) => cy + z * scale;
+
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#152238';
+    g.fillRect(0, 0, W, H);
+
+    // 草坪网格
+    g.strokeStyle = 'rgba(90,140,110,0.12)';
+    g.lineWidth = 1;
+    for (let i = -150; i <= 150; i += 30) {
+      g.beginPath(); g.moveTo(px(i), 0); g.lineTo(px(i), H); g.stroke();
+      g.beginPath(); g.moveTo(0, pz(i)); g.lineTo(W, pz(i)); g.stroke();
+    }
+
+    // 广场
+    g.fillStyle = 'rgba(154,163,173,0.45)';
+    g.beginPath(); g.arc(px(0), pz(0), 17 * scale, 0, Math.PI * 2); g.fill();
+
+    // 篮球场
+    g.fillStyle = 'rgba(59,130,246,0.62)';
+    g.fillRect(px(LAYOUT.basketball.center.x - 7.5), pz(LAYOUT.basketball.center.z - 14),
+      15 * scale, 28 * scale);
+
+    // 足球场
+    g.fillStyle = 'rgba(52,211,153,0.55)';
+    g.fillRect(px(LAYOUT.football.center.x - 13), pz(LAYOUT.football.center.z - 20),
+      26 * scale, 40 * scale);
+
+    // 跑道
+    g.fillStyle = 'rgba(248,113,113,0.55)';
+    g.fillRect(px(-53), pz(44), 110 * scale, 12 * scale);
+
+    // 教练
+    if (npcPos) {
+      g.fillStyle = '#67e8f9';
+      g.beginPath(); g.arc(px(npcPos.x), pz(npcPos.z), 2.4, 0, Math.PI * 2); g.fill();
+    }
+
+    // 玩家
+    const mx = px(player.x);
+    const my = pz(player.z);
+    g.fillStyle = 'rgba(255,138,43,0.18)';
+    g.beginPath(); g.arc(mx, my, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff8a2b';
+    g.beginPath(); g.arc(mx, my, 3.6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ffd08a';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(mx, my);
+    g.lineTo(mx + Math.sin(player.facing) * 9, my + Math.cos(player.facing) * 9);
+    g.stroke();
+  }
+
+  /* ===================== 体育 HUD ===================== */
+
+  sportTop({ icon, name, sub, score, scoreLabel }) {
+    this.el.spIcon.textContent = icon;
+    this.el.spName.textContent = name;
+    this.el.spSub.textContent = sub;
+    this.el.spScore.innerHTML = `${score}<small>${scoreLabel || ''}</small>`;
+  }
+
+  sportTip(text) {
+    this.el.sportTip.textContent = text;
+  }
+
+  showPower(show) {
+    this.el.powerWrap.classList.toggle('hidden', !show);
+  }
+
+  setPower(value, perfectStart = null, perfectEnd = null) {
+    const pct = Math.max(0, Math.min(1, value)) * 100;
+    this.el.pwFill.style.width = `${pct}%`;
+    this.el.pwMarker.style.left = `${pct}%`;
+    this.el.pwValue.textContent = `${Math.round(pct)}%`;
+    if (perfectStart != null && perfectEnd != null) {
+      this.el.pwPerfect.style.display = 'block';
+      this.el.pwPerfect.style.left = `${Math.max(0, perfectStart) * 100}%`;
+      this.el.pwPerfect.style.width = `${Math.max(0, perfectEnd - perfectStart) * 100}%`;
+    } else {
+      this.el.pwPerfect.style.display = 'none';
+    }
+  }
+
+  showSprintHud(show) {
+    this.el.sprintHud.classList.toggle('hidden', !show);
+  }
+
+  setCadence(value, nextKey) {
+    this.el.cadenceFill.style.width = `${Math.max(0, Math.min(1, value)) * 100}%`;
+    this.el.keyA.classList.toggle('active', nextKey === 'a');
+    this.el.keyD.classList.toggle('active', nextKey === 'd');
+  }
+
+  flashCadenceKey(key, wrong = false) {
+    const el = key === 'a' ? this.el.keyA : this.el.keyD;
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+    if (wrong) {
+      el.style.borderColor = '#f2555a';
+      setTimeout(() => { el.style.borderColor = ''; }, 180);
+    }
+  }
+
+  setSprintDist(m) {
+    this.el.sprintDist.textContent = String(Math.floor(m));
+  }
+
+  setCountdown(text) {
+    const el = this.el.countdown;
+    if (text == null) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    el.textContent = text;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
+
+  /* ===================== 通知 ===================== */
+
+  toast(msg, type = '') {
+    const div = document.createElement('div');
+    div.className = `toast ${type}`;
+    div.textContent = msg;
+    this.el.toasts.appendChild(div);
+    setTimeout(() => {
+      div.classList.add('out');
+      setTimeout(() => div.remove(), 320);
+    }, 2600);
+  }
+}

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>运动大世界 · Sports World</title>
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+
+  <!-- 顶部通知 -->
+  <div id="toasts"></div>
+
+  <!-- ===================== 探索 HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div id="hud-profile" class="glass">
+      <div class="hp-row">
+        <div class="avatar">🏅</div>
+        <div class="hp-info">
+          <div class="hp-name">
+            <span id="txt-title">菜鸟</span>
+            <span id="txt-growth-lv" class="lv">Lv.1</span>
+          </div>
+          <div class="mini-bar"><div id="bar-growth" class="mini-fill growth"></div></div>
+          <div class="hp-sub" id="txt-growth-num">成长 0 / 120</div>
+        </div>
+      </div>
+      <div class="hp-sport" id="hud-main-sport">主修项目：未选择</div>
+    </div>
+
+    <div id="hud-stats" class="glass">
+      <div class="stat-row">
+        <span class="stat-label">⚡ 体力</span>
+        <div class="bar"><div id="bar-stamina" class="bar-fill stamina"></div></div>
+        <span id="txt-stamina" class="stat-val">100</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label" id="txt-skill-label">🏀 熟练度</span>
+        <div class="bar"><div id="bar-skill" class="bar-fill skill"></div></div>
+        <span id="txt-skill" class="stat-val">Lv.1</span>
+      </div>
+    </div>
+
+    <div id="quest-tracker" class="glass">
+      <div class="qt-title">📋 主线任务 <span class="qt-tag">可做可不做</span></div>
+      <div class="qt-name" id="qt-name">新手启程</div>
+      <div class="qt-desc" id="qt-desc">完成任意一次体育训练</div>
+      <div class="qt-reward" id="qt-reward">奖励：成长 +60</div>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="170" height="170"></canvas>
+      <div class="mm-label">体育公园</div>
+    </div>
+
+    <div id="interact-prompt" class="hidden">
+      <span class="key">E</span><span id="interact-text">开始训练</span>
+    </div>
+
+    <div id="hud-help">WASD 移动 · Shift 冲刺 · 空格 跳跃 · E 交互 · K 技能 · J 任务 · ESC 暂停</div>
+  </div>
+
+  <!-- ===================== 体育模式 HUD ===================== -->
+  <div id="sport-hud" class="hidden">
+    <div id="sport-top" class="glass">
+      <div class="sp-icon" id="sp-icon">🏀</div>
+      <div class="sp-mid">
+        <div class="sp-name" id="sp-name">篮球训练</div>
+        <div class="sp-sub" id="sp-sub">第 1 / 10 球</div>
+      </div>
+      <div class="sp-score"><span id="sp-score">0</span><small>分</small></div>
+    </div>
+
+    <div id="sport-tip" class="glass">按住鼠标左键蓄力，松开投篮</div>
+
+    <div id="power-wrap" class="hidden">
+      <div class="pw-label">力度</div>
+      <div class="pw-track">
+        <div class="pw-perfect" id="pw-perfect"></div>
+        <div class="pw-fill" id="pw-fill"></div>
+        <div class="pw-marker" id="pw-marker"></div>
+      </div>
+      <div class="pw-value" id="pw-value">0%</div>
+    </div>
+
+    <div id="aim-reticle" class="hidden">
+      <div class="ar-ring"></div>
+      <div class="ar-dot"></div>
+    </div>
+
+    <div id="sprint-hud" class="hidden">
+      <div class="cadence-label">交替按键提速</div>
+      <div class="cadence-keys">
+        <span id="key-a" class="ck">A</span>
+        <span id="key-d" class="ck">D</span>
+      </div>
+      <div class="cadence-track"><div id="cadence-fill"></div></div>
+      <div class="sprint-dist"><span id="sprint-dist">0</span> / 100 m</div>
+    </div>
+
+    <div id="countdown" class="hidden"></div>
+    <div id="sport-exit">ESC 退出训练</div>
+  </div>
+
+  <!-- ===================== 开始界面 ===================== -->
+  <div id="start-screen" class="screen">
+    <div class="start-bg"></div>
+    <div class="start-card">
+      <div class="brand">
+        <div class="brand-icon">🏆</div>
+        <div>
+          <h1>运动大世界</h1>
+          <div class="brand-sub">SPORTS WORLD · 体育开放世界</div>
+        </div>
+      </div>
+      <p class="start-desc">
+        你是一名刚接触体育的新人。系统为你派发了<b>三个体育项目</b>，
+        选择一个作为主修，在体育公园里练习、成长，从<b>小白</b>一步步成为<b>大神</b>。<br/>
+        主线任务只是引导，世界随你探索——想练什么就练什么。
+      </p>
+      <div class="start-features">
+        <div class="feat"><b>🏀</b><span>篮球投篮<br/><small>力度与手感</small></span></div>
+        <div class="feat"><b>⚽</b><span>足球射门<br/><small>瞄准与破门</small></span></div>
+        <div class="feat"><b>🏃</b><span>百米短跑<br/><small>节奏与体力</small></span></div>
+      </div>
+      <button id="btn-start" class="btn primary">进入体育公园</button>
+      <div class="start-controls">
+        <span>WASD 移动</span><span>鼠标 视角</span><span>Shift 冲刺</span><span>E 交互</span>
+      </div>
+      <div class="start-tip">建议使用桌面端浏览器 · 点击后锁定鼠标</div>
+    </div>
+  </div>
+
+  <!-- ===================== 选择主修项目 ===================== -->
+  <div id="select-screen" class="screen hidden">
+    <div class="select-card">
+      <div class="sys-tag">📡 系统任务</div>
+      <h2>选择你的主修体育项目</h2>
+      <p class="select-sub">系统根据你的体能数据派发了以下三个项目。选择其一作为主修，将获得额外熟练度加成。之后仍可自由练习其他项目。</p>
+      <div class="sport-cards" id="sport-cards">
+        <div class="sport-card" data-sport="basketball">
+          <div class="sc-icon">🏀</div>
+          <div class="sc-name">篮球</div>
+          <div class="sc-desc">在球场上练习投篮。控制力度与方向，连续命中，成为神射手。</div>
+          <div class="sc-tags"><span>精准</span><span>手感</span><span>三分</span></div>
+          <div class="sc-check">选择</div>
+        </div>
+        <div class="sport-card" data-sport="football">
+          <div class="sc-icon">⚽</div>
+          <div class="sc-name">足球</div>
+          <div class="sc-desc">站在点球点前，瞄准球门死角，用力量与角度骗过守门员。</div>
+          <div class="sc-tags"><span>瞄准</span><span>力量</span><span>射术</span></div>
+          <div class="sc-check">选择</div>
+        </div>
+        <div class="sport-card" data-sport="sprint">
+          <div class="sc-icon">🏃</div>
+          <div class="sc-name">短跑</div>
+          <div class="sc-desc">在百米跑道上挑战速度极限。掌握步频节奏，合理分配体力。</div>
+          <div class="sc-tags"><span>节奏</span><span>爆发</span><span>耐力</span></div>
+          <div class="sc-check">选择</div>
+        </div>
+      </div>
+      <button id="btn-select-confirm" class="btn primary" disabled>确认主修项目</button>
+    </div>
+  </div>
+
+  <!-- ===================== 训练结算 ===================== -->
+  <div id="result-screen" class="screen hidden">
+    <div class="result-card">
+      <div class="rs-icon" id="rs-icon">🏀</div>
+      <h2 id="rs-title">训练结束</h2>
+      <div class="rs-grade" id="rs-grade">B</div>
+      <div class="rs-stats" id="rs-stats"></div>
+      <div class="rs-exp">
+        <div class="rs-exp-row"><span>获得熟练度</span><b id="rs-exp">+0</b></div>
+        <div class="rs-exp-row" id="rs-levelup-row" style="display:none"><span>技能升级</span><b id="rs-levelup">Lv.1 → Lv.2</b></div>
+        <div class="rs-exp-row"><span>成长值</span><b id="rs-growth">+0</b></div>
+      </div>
+      <button id="btn-result-back" class="btn primary">返回体育公园</button>
+    </div>
+  </div>
+
+  <!-- ===================== 技能面板 ===================== -->
+  <div id="panel-skills" class="screen hidden">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h2>运动技能</h2>
+        <button class="panel-close" data-close="skills">✕</button>
+      </div>
+      <div id="skills-body" class="skills-body"></div>
+      <div class="panel-foot">熟练度随训练提升，等级越高，体育行动越稳定。</div>
+    </div>
+  </div>
+
+  <!-- ===================== 任务面板 ===================== -->
+  <div id="panel-quests" class="screen hidden">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h2>主线任务</h2>
+        <button class="panel-close" data-close="quests">✕</button>
+      </div>
+      <div id="quests-body" class="quests-body"></div>
+      <div class="panel-foot">任务可做可不做，它们只是成长的引路牌。</div>
+    </div>
+  </div>
+
+  <!-- ===================== 暂停 ===================== -->
+  <div id="pause-screen" class="screen hidden">
+    <div class="pause-card">
+      <h2>暂停</h2>
+      <p class="pause-sub">体育公园暂时安静了下来。</p>
+      <button id="btn-resume" class="btn primary">继续游戏</button>
+      <button id="btn-reset" class="btn ghost danger">重置存档</button>
+      <div class="pause-tip">按 ESC 继续</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
