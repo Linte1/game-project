@@ -797,6 +797,17 @@ class FootballGame extends FreeSportBase {
 
     this.gk = this.buildKeeper();
     this.group.add(this.gk);
+
+    // 射门轨迹预览（虚线）
+    this.aimCount = 24;
+    const aimGeo = new THREE.BufferGeometry();
+    aimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.aimCount * 3), 3));
+    this.aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({
+      color: 0xffd08a, dashSize: 0.3, gapSize: 0.18, transparent: true, opacity: 0.85
+    }));
+    this.aimLine.visible = false;
+    this.aimLine.frustumCulled = false;
+    this.group.add(this.aimLine);
   }
 
   buildKeeper() {
@@ -837,7 +848,7 @@ class FootballGame extends FreeSportBase {
     const ui = this.ctx.ui;
     ui.showPower(true);
     ui.setPower(0, null, null);
-    ui.sportTip('WASD 带球移动 · 鼠标瞄准 · 按住左键蓄力射门 · 靠近球自动拾取');
+    ui.sportTip('WASD 带球移动 · 鼠标控制踢球方向 · 按住左键蓄力（力度决定落点）· 靠近球自动拾取');
     this.syncTop();
   }
 
@@ -859,7 +870,7 @@ class FootballGame extends FreeSportBase {
   syncTip() {
     const ui = this.ctx.ui;
     if (this.ballState === 'held') {
-      ui.sportTip('WASD 带球移动 · 按住左键蓄力射门 · R 要球');
+      ui.sportTip('WASD 带球移动 · 按住左键蓄力射门（力度越大踢得越远）· R 要球');
       ui.showPower(true);
     } else if (this.ballState === 'flying') {
       ui.sportTip('射门！看看守门员能不能扑到…');
@@ -894,58 +905,35 @@ class FootballGame extends FreeSportBase {
     this.ball.visible = true;
     this.ballVel.set(0, 0, 0);
     this.pendingReturn = -1;
+    if (this.aimLine) this.aimLine.visible = false;
     this.ball.position.copy(this.ctx.player.position);
     if (msg) this.ctx.ui.toast(msg, 'warn');
     this.syncTip();
   }
 
-  pickGoal(p0) {
-    const aim = this.forwardYaw();
-    let best = null;
-    let bestDiff = 0.5;
-    this.goals.forEach((g) => {
-      const yaw = Math.atan2(g.x - p0.x, g.z - p0.z);
-      const diff = Math.abs(angleDiff(yaw, aim));
-      if (diff < bestDiff) { bestDiff = diff; best = g; }
-    });
-    return best;
-  }
-
   shoot() {
     this.charging = false;
-    const p = this.ctx.player.position;
+    this.aimLine.visible = false;
     const aimYaw = this.forwardYaw();
     this.ctx.player.facing = aimYaw;
     this.ctx.player.body.rotation.y = aimYaw;
 
     const p0 = this.ball.position.clone();
-    const goal = this.pickGoal(p0);
     const level = state.skills.football.level;
+
+    // 自然射门：方向由人物朝向决定，力度决定球速与飞行距离；力度越大弧线越平
+    const speed = 10 + this.power * 16;
+    const theta = 0.24 - this.power * 0.10;
+    // 力度过大时方向略抖，技能等级越高越稳
     const over = Math.max(0, this.power - 0.72);
-    const jitter = over * 1.4 * (1.15 - level * 0.07);
+    const jitter = over * (1.05 - Math.min(0.5, level * 0.06));
+    const yaw = aimYaw + rand(-1, 1) * jitter * 0.09;
 
-    let target;
-    if (goal) {
-      target = new THREE.Vector3(
-        goal.x + rand(-1, 1) * jitter,
-        Math.min(1.7, this.goalHeight * 0.7) + rand(-1, 1) * jitter * 0.7,
-        goal.z
-      );
-    } else {
-      target = new THREE.Vector3(
-        p0.x + Math.sin(aimYaw) * 18 + rand(-1, 1) * jitter,
-        1.4,
-        p0.z + Math.cos(aimYaw) * 18 + rand(-1, 1) * jitter
-      );
-    }
-
-    const dist = Math.hypot(target.x - p0.x, target.y - p0.y, target.z - p0.z);
-    const speed = 16 + this.power * 17;
-    const t = Math.max(0.16, dist / speed);
+    const vh = speed * Math.cos(theta);
     this.ballVel.set(
-      (target.x - p0.x) / t,
-      (target.y - p0.y + 0.5 * G * t * t) / t,
-      (target.z - p0.z) / t
+      Math.sin(yaw) * vh,
+      speed * Math.sin(theta),
+      Math.cos(yaw) * vh
     );
     this.ballState = 'flying';
     this.shots += 1;
@@ -959,6 +947,33 @@ class FootballGame extends FreeSportBase {
     this.ctx.ui.showPower(false);
     this.syncTop();
     this.syncTip();
+  }
+
+  /** 蓄力时显示射门轨迹与落点预览 */
+  updateAimPreview() {
+    if (!this.charging) {
+      this.aimLine.visible = false;
+      return;
+    }
+    const p0 = this.ball.position.clone();
+    const yaw = this.forwardYaw();
+    const speed = 10 + this.power * 16;
+    const theta = 0.24 - this.power * 0.10;
+    const vh = speed * Math.cos(theta);
+    const vx = Math.sin(yaw) * vh;
+    const vy = speed * Math.sin(theta);
+    const vz = Math.cos(yaw) * vh;
+    const arr = this.aimLine.geometry.attributes.position.array;
+    const step = 0.07;
+    for (let i = 0; i < this.aimCount; i += 1) {
+      const t = i * step;
+      arr[i * 3] = p0.x + vx * t;
+      arr[i * 3 + 1] = Math.max(0.08, p0.y + vy * t - 0.5 * G * t * t);
+      arr[i * 3 + 2] = p0.z + vz * t;
+    }
+    this.aimLine.geometry.attributes.position.needsUpdate = true;
+    this.aimLine.computeLineDistances();
+    this.aimLine.visible = true;
   }
 
   update(dt, input) {
@@ -984,10 +999,13 @@ class FootballGame extends FreeSportBase {
         sfx.step();
       }
       this.ctx.ui.setPower(this.power, null, null);
+      this.updateAimPreview();
     } else if (this.ballState === 'flying') {
+      this.aimLine.visible = false;
       this.stepBall(dt);
       this.checkBounds(dt);
     } else if (this.ballState === 'loose') {
+      this.aimLine.visible = false;
       this.stepLoose(dt);
       this.checkBounds(dt);
       if (this.farFromPlayer() < 1.25 && this.ball.position.y < 1.2) {
