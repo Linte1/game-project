@@ -30,7 +30,8 @@ if (isTouch) {
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+// 尺寸交给 CSS（fixed inset:0 + 100%），这里只同步绘制缓冲，避免移动端地址栏导致画布超出屏幕
+renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -38,7 +39,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(
+  62,
+  (canvas.clientWidth || window.innerWidth) / (canvas.clientHeight || window.innerHeight),
+  0.1,
+  600
+);
 camera.position.set(0, 8, 28);
 camera.lookAt(0, 1, 0);
 
@@ -395,11 +401,19 @@ window.addEventListener('blur', () => {
   for (const k of Object.keys(keys)) keys[k] = false;
 });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function syncViewport() {
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h, false);
+}
+
+window.addEventListener('resize', syncViewport);
+window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncViewport);
+}
 
 /* ===================== 触屏控制 ===================== */
 const touchMove = { x: 0, y: 0 };
@@ -408,58 +422,66 @@ const touchEl = document.getElementById('touch-ui');
 const stickEl = document.getElementById('touch-stick');
 const knobEl = document.getElementById('touch-knob');
 
+// 自由摇杆状态：手指按在左半屏任意位置即以该点为圆心生成
+const stick = { id: null, ox: 0, oy: 0 };
+
+function stickShow(x, y) {
+  stick.ox = x;
+  stick.oy = y;
+  if (!stickEl) return;
+  stickEl.style.left = `${x}px`;
+  stickEl.style.top = `${y}px`;
+  stickEl.classList.add('active');
+  if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
+}
+
+function stickMove(x, y) {
+  if (!stickEl) return;
+  const max = stickEl.offsetWidth * 0.42;
+  let dx = x - stick.ox;
+  let dy = y - stick.oy;
+  const len = Math.hypot(dx, dy);
+  if (len > max) {
+    dx = (dx / len) * max;
+    dy = (dy / len) * max;
+  }
+  touchMove.x = dx / max;
+  touchMove.y = -dy / max;
+  if (knobEl) knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+function stickEnd() {
+  stick.id = null;
+  touchMove.x = 0;
+  touchMove.y = 0;
+  if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
+  if (stickEl) stickEl.classList.remove('active');
+}
+
 if (isTouch && touchEl) {
-  let stickPointer = null;
   let lookPointer = null;
   let lastLook = { x: 0, y: 0 };
 
-  const setKnob = (x, y) => {
-    if (knobEl) knobEl.style.transform = `translate(${x}px, ${y}px)`;
-  };
-
-  const updateStick = (e) => {
-    const r = stickEl.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
-    const max = r.width * 0.42;
-    const len = Math.hypot(dx, dy);
-    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    touchMove.x = dx / max;
-    touchMove.y = -dy / max;
-    setKnob(dx, dy);
-  };
-
-  if (stickEl) {
-    stickEl.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      stickPointer = e.pointerId;
-      if (stickEl.setPointerCapture) stickEl.setPointerCapture(e.pointerId);
-      updateStick(e);
-    });
-  }
-  const endStick = (e) => {
-    if (e.pointerId !== stickPointer) return;
-    stickPointer = null;
-    touchMove.x = 0;
-    touchMove.y = 0;
-    setKnob(0, 0);
-  };
-  window.addEventListener('pointermove', (e) => {
-    if (e.pointerId === stickPointer) { e.preventDefault(); updateStick(e); }
-  });
-  window.addEventListener('pointerup', endStick);
-  window.addEventListener('pointercancel', endStick);
-
-  // 右侧滑动转视角
+  // 左半屏按下 = 自由摇杆；右半屏按下 = 转视角
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || paused) return;
     if (mode !== 'explore' && mode !== 'sport') return;
-    lookPointer = e.pointerId;
-    lastLook = { x: e.clientX, y: e.clientY };
+    if (stick.id === null && e.clientX < window.innerWidth * 0.46) {
+      stick.id = e.pointerId;
+      stickShow(e.clientX, e.clientY);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+    } else {
+      lookPointer = e.pointerId;
+      lastLook = { x: e.clientX, y: e.clientY };
+    }
   });
+
   window.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stick.id) {
+      e.preventDefault();
+      stickMove(e.clientX, e.clientY);
+      return;
+    }
     if (e.pointerId !== lookPointer) return;
     const dx = e.clientX - lastLook.x;
     const dy = e.clientY - lastLook.y;
@@ -470,13 +492,15 @@ if (isTouch && touchEl) {
     } else if (mode === 'sport') {
       sports.onMouseMove(dx, dy);
     }
-  });
-  window.addEventListener('pointerup', (e) => {
+  }, { passive: false });
+
+  const releasePointer = (e) => {
+    if (e.pointerId === stick.id) stickEnd();
     if (e.pointerId === lookPointer) lookPointer = null;
-  });
-  window.addEventListener('pointercancel', (e) => {
-    if (e.pointerId === lookPointer) lookPointer = null;
-  });
+  };
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
+  window.addEventListener('blur', stickEnd);
 
   const actionEl = document.getElementById('touch-action');
   if (actionEl) {
@@ -653,7 +677,9 @@ function loop() {
   }
 
   if (touchEl) {
-    touchEl.classList.toggle('hidden', !(isTouch && !paused && (mode === 'explore' || mode === 'sport')));
+    const showTouch = isTouch && !paused && (mode === 'explore' || mode === 'sport');
+    touchEl.classList.toggle('hidden', !showTouch);
+    if (!showTouch && stick.id !== null) stickEnd();
   }
 
   // 性能自适应：低帧率时降低分辨率并关闭阴影

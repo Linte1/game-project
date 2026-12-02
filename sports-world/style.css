@@ -18,16 +18,25 @@
 }
 
 html, body {
-  width: 100%; height: 100%;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
-canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+canvas#game {
+  position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+  /* 关闭浏览器默认触摸手势，否则拖动会被识别成页面滑动并触发 pointercancel */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
 
 #vignette {
   position: fixed; inset: 0; pointer-events: none;
@@ -284,13 +293,25 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 /* ===================== 全屏界面 ===================== */
 .screen {
   position: fixed; inset: 0; z-index: 40;
-  display: grid; place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: rgba(4, 8, 16, 0.68);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   animation: screenIn 0.25s ease-out both;
 }
 @keyframes screenIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* 所有弹层卡片：空间足够时居中，内容超高时随页面滚动，不会被裁掉 */
+.start-card, .select-card, .result-card, .panel-card, .pause-card {
+  margin: auto;
+  flex: 0 0 auto;
+}
 
 /* 开始 */
 #start-screen { background: radial-gradient(circle at 50% 32%, rgba(20, 40, 75, 0.5), rgba(4, 8, 16, 0.92)); }
@@ -524,6 +545,13 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
   .brand h1 { font-size: 30px; }
   #power-wrap { width: 88vw; }
   #hud-help { display: none; }
+  /* 小屏上提示文字允许换行，避免超出屏幕 */
+  #sport-tip {
+    white-space: normal;
+    max-width: 92vw;
+    text-align: center;
+    line-height: 1.45;
+  }
 }
 
 /* 结算双按钮 */
@@ -532,12 +560,21 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 
 /* 触屏控制 */
 #touch-ui { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+
+/* 自由摇杆：手指按在屏幕左半区任意位置时，以按下点为圆心生成 */
 #touch-stick {
-  position: absolute; left: 22px; bottom: 26px; width: 122px; height: 122px;
-  border-radius: 50%; background: rgba(12, 22, 40, 0.42);
+  position: fixed; left: 0; top: 0;
+  width: 116px; height: 116px; margin: -58px 0 0 -58px;
+  border-radius: 50%;
+  background: rgba(12, 22, 40, 0.42);
   border: 1px solid rgba(140, 180, 255, 0.28);
-  pointer-events: auto; touch-action: none;
+  box-shadow: 0 0 0 1px rgba(12, 22, 40, 0.25), 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none; touch-action: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  will-change: left, top;
 }
+#touch-stick.active { opacity: 1; }
 #touch-knob {
   position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
   border-radius: 50%; background: rgba(255, 138, 43, 0.65);
@@ -598,20 +635,75 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
   #rotate-hint { display: flex; }
 }
 
-/* 横屏低高度适配：压缩 HUD 让小屏手机也能看清 */
+/* 触屏设备：用屏幕上的「结束」按钮，隐藏底部键盘提示，避免与按钮重叠 */
+@media (pointer: coarse) {
+  #sport-exit { display: none; }
+  /* 最多同时显示两条通知，避免堆叠挡住画面中间 */
+  #toasts .toast:nth-last-child(n+3) { display: none; }
+  #toasts { max-width: 74vw; }
+  .toast { max-width: 100%; white-space: normal; text-align: center; line-height: 1.4; }
+}
+
+/* 横屏低高度适配：压缩 HUD 与小屏手机的界面，保证一屏放得下 */
 @media (orientation: landscape) and (max-height: 500px) {
-  #hud-profile { transform: scale(0.78); transform-origin: top left; }
-  #hud-stats { transform: scale(0.78); transform-origin: top right; }
+  #hud-profile { transform: scale(0.74); transform-origin: top left; }
+  #hud-stats { transform: scale(0.74); transform-origin: bottom left; }
   #quest-tracker { display: none; }
-  #minimap-wrap { transform: scale(0.75); transform-origin: top right; }
+  #minimap-wrap { transform: scale(0.7); transform-origin: top right; }
   #hud-help { display: none; }
-  #sport-top { transform: scale(0.82); transform-origin: top center; }
-  #sport-tip { font-size: 11px; padding: 6px 14px; bottom: 8px; }
-  #touch-stick { width: 96px; height: 96px; left: 14px; bottom: 14px; }
+  #sport-top { transform: scale(0.8); transform-origin: top center; }
+  #sport-tip { font-size: 11px; padding: 5px 12px; top: 74px; }
+  #touch-stick { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
   #touch-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
-  .tbtn { width: 64px; height: 64px; font-size: 13px; }
-  .tbtn.small { width: 44px; height: 44px; font-size: 10px; }
-  #touch-buttons { gap: 8px; right: 12px; bottom: 14px; }
-  #power-wrap { width: 50vw; bottom: 70px; }
+  .tbtn { width: 62px; height: 62px; font-size: 13px; }
+  .tbtn.small { width: 42px; height: 42px; font-size: 10px; }
+  #touch-buttons { gap: 8px; right: 12px; bottom: 12px; }
+  #power-wrap { width: 46vw; bottom: 56px; padding: 8px 12px; }
   #sport-exit { font-size: 10px; bottom: 4px; }
+
+  /* 开始界面：横屏手机压缩成紧凑版 */
+  .start-card { width: min(720px, 96vw); padding: 14px 20px 12px; border-radius: 16px; }
+  .brand-icon { width: 40px; height: 40px; font-size: 21px; border-radius: 11px; }
+  .brand h1 { font-size: 22px; letter-spacing: 1px; }
+  .brand-sub { display: none; }
+  .start-desc { display: none; }
+  .start-features { flex-direction: row; margin-bottom: 10px; gap: 8px; }
+  .feat { padding: 7px 10px; gap: 7px; }
+  .feat b { font-size: 17px; }
+  .feat span { font-size: 11px; }
+  .feat small { display: none; }
+  .start-controls, .start-tip { display: none; }
+  .btn { padding: 9px 24px; font-size: 14px; }
+
+  /* 选择项目：三张卡横排 */
+  .select-card { width: min(880px, 96vw); padding: 12px 16px; border-radius: 16px; }
+  .sys-tag { margin-bottom: 6px; padding: 3px 10px; }
+  .select-card h2 { font-size: 17px; }
+  .select-sub { display: none; }
+  .sport-cards { flex-direction: row; gap: 8px; margin-bottom: 10px; }
+  .sport-card { padding: 10px 8px; border-radius: 12px; }
+  .sc-icon { font-size: 24px; }
+  .sc-name { font-size: 14px; margin: 3px 0 2px; }
+  .sc-desc { font-size: 10px; line-height: 1.4; min-height: 0; }
+  .sc-tags { display: none; }
+  .sc-check { margin-top: 6px; font-size: 11px; padding: 3px 0; }
+
+  /* 结算 / 暂停 / 面板 */
+  .result-card { width: min(520px, 94vw); padding: 14px 22px; border-radius: 16px; }
+  .rs-icon { font-size: 26px; }
+  .result-card h2 { font-size: 17px; margin: 2px 0 6px; }
+  .rs-grade { font-size: 38px; margin-bottom: 8px; }
+  .rs-stats { gap: 6px; margin-bottom: 8px; }
+  .rs-stat { padding: 6px; }
+  .rs-stat b { font-size: 15px; }
+  .rs-exp { padding: 8px 12px; margin-bottom: 10px; }
+  #btn-result-retry { margin-bottom: 6px; }
+  .pause-card, .panel-card { padding: 16px 20px; border-radius: 16px; }
+  .pause-card h2 { font-size: 19px; }
+  .pause-sub { margin: 4px 0 12px; }
+  .panel-head { margin-bottom: 10px; }
+  .panel-head h2 { font-size: 16px; }
+  .panel-foot { margin-top: 10px; }
+  #toasts { top: 56px; }
+  .toast { padding: 7px 14px; font-size: 12px; }
 }
