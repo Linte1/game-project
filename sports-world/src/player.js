@@ -2,7 +2,7 @@
 // 保留原有移动 / 投篮 / 踢球 / 挥拍 / 羽毛球场 AI 所需的全部接口
 
 import * as THREE from 'three';
-import { sfx } from './audio.js';
+import { sfx } from './audio.js?v=7';
 
 const WORLD_LIMIT = 140;
 // 髋关节高度（脚底为 0，头顶约 1.75m）

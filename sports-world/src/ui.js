@@ -3,9 +3,9 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js';
-import { LAYOUT } from './world.js';
-import { sfx } from './audio.js';
+} from './state.js?v=7';
+import { LAYOUT } from './world.js?v=7';
+import { sfx } from './audio.js?v=7';
 
 export class UI {
   constructor() {

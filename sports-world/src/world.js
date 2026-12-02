@@ -1,7 +1,7 @@
 // 大世界：体育公园场景、篮球场、足球场、田径跑道、教练 NPC 与环境
 
 import * as THREE from 'three';
-import { Player } from './player.js';
+import { Player } from './player.js?v=7';
 
 export const LAYOUT = {
   basketball: {
@@ -237,20 +237,20 @@ function makeHoop(scene, x, z, facingSouth = true) {
   const white = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.55 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.45, metalness: 0.3 });
 
-  const dir = facingSouth ? 1 : -1; // 篮板朝向球场内侧
+  const dir = facingSouth ? 1 : -1; // 篮板朝向球场内侧，支架放在篮板外侧
 
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 1.1), metal);
-  base.position.set(0, 0.08, dir * 0.9);
+  base.position.set(0, 0.08, -dir * 0.9);
   base.castShadow = true;
   group.add(base);
 
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.4, 10), metal);
-  pole.position.set(0, 1.7, dir * 0.9);
+  pole.position.set(0, 1.7, -dir * 0.9);
   pole.castShadow = true;
   group.add(pole);
 
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.85), metal);
-  arm.position.set(0, 3.3, dir * 0.5);
+  arm.position.set(0, 3.3, -dir * 0.5);
   arm.castShadow = true;
   group.add(arm);
 

@@ -303,7 +303,7 @@ body.toasting #sport-tip { opacity: 0; }
 .screen {
   position: fixed; inset: 0; z-index: 40;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -591,8 +591,11 @@ body.toasting #sport-tip { opacity: 0; }
 }
 #touch-buttons {
   position: absolute;
-  right: calc(32px + env(safe-area-inset-right));
-  bottom: calc(26px + env(safe-area-inset-bottom));
+  /* 自适应内缩：屏幕越宽离边越远，并叠加刘海安全区 */
+  right: 32px;
+  right: calc(clamp(26px, 4vw, 48px) + env(safe-area-inset-right));
+  bottom: 26px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: repeat(2, auto); gap: 12px;
   align-items: end; justify-items: end;
 }
@@ -673,8 +676,8 @@ body.toasting #sport-tip { opacity: 0; }
   .tbtn.small { width: 42px; height: 42px; font-size: 10px; }
   #touch-buttons {
     gap: 9px;
-    right: calc(36px + env(safe-area-inset-right));
-    bottom: calc(26px + env(safe-area-inset-bottom));
+    right: calc(clamp(30px, 5vw, 56px) + env(safe-area-inset-right));
+    bottom: calc(24px + env(safe-area-inset-bottom));
   }
   #power-wrap { width: 46vw; bottom: 56px; padding: 8px 12px; }
   #sport-exit { font-size: 10px; bottom: 4px; }

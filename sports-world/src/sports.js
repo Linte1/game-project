@@ -2,10 +2,10 @@
 // 玩家可在场地内自由移动，球有真实飞行、落地、捡球与得分反馈
 
 import * as THREE from 'three';
-import { LAYOUT } from './world.js';
-import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js';
-import { sfx } from './audio.js';
-import { Player } from './player.js';
+import { LAYOUT } from './world.js?v=7';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=7';
+import { sfx } from './audio.js?v=7';
+import { Player } from './player.js?v=7';
 
 const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
