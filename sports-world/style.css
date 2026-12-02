@@ -58,9 +58,10 @@ canvas#game {
 
 /* ===================== 通知 ===================== */
 #toasts {
-  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  position: fixed; left: 16px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   z-index: 60; pointer-events: none;
+  max-width: min(340px, 46vw);
 }
 .toast {
   padding: 7px 14px; border-radius: 8px;
@@ -69,9 +70,8 @@ canvas#game {
   font-size: 12px; color: var(--text);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
   animation: toastIn 0.24s ease-out both;
-  white-space: nowrap;
-  max-width: 520px;
-  overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; text-align: left; line-height: 1.4;
+  max-width: 100%;
 }
 .toast.good { border-color: rgba(52, 211, 153, 0.55); color: #b9ffe3; }
 .toast.warn { border-color: rgba(255, 138, 43, 0.6); color: #ffd9b3; }
@@ -196,10 +196,10 @@ canvas#game {
 .sp-score small { font-size: 12px; font-weight: 500; color: var(--dim); margin-left: 3px; }
 
 #sport-tip {
-  position: absolute; top: 88px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 88px; left: 16px;
   padding: 6px 14px; font-size: 11.5px; color: #cfe0f7;
   border-color: rgba(53, 214, 232, 0.22);
-  max-width: 68vw; text-align: center; line-height: 1.45;
+  max-width: min(360px, 52vw); text-align: left; line-height: 1.45;
   white-space: normal;
   transition: opacity 0.18s ease;
 }
@@ -557,8 +557,8 @@ body.toasting #sport-tip { opacity: 0; }
   /* 小屏上提示文字允许换行，避免超出屏幕 */
   #sport-tip {
     white-space: normal;
-    max-width: 92vw;
-    text-align: center;
+    max-width: 60vw;
+    text-align: left;
     line-height: 1.45;
   }
 }
@@ -590,8 +590,10 @@ body.toasting #sport-tip { opacity: 0; }
   border: 1px solid rgba(255, 210, 150, 0.7);
 }
 #touch-buttons {
-  position: absolute; right: 18px; bottom: 24px;
-  display: grid; grid-template-columns: repeat(2, auto); gap: 10px;
+  position: absolute;
+  right: calc(32px + env(safe-area-inset-right));
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(2, auto); gap: 12px;
   align-items: end; justify-items: end;
 }
 .tbtn {
@@ -651,8 +653,8 @@ body.toasting #sport-tip { opacity: 0; }
   #sport-exit { display: none; }
   /* 最多同时显示两条通知，避免堆叠挡住画面中间 */
   #toasts .toast:nth-last-child(n+3) { display: none; }
-  #toasts { max-width: 82vw; }
-  .toast { max-width: 100%; white-space: normal; text-align: center; line-height: 1.4; font-size: 11.5px; }
+  #toasts { max-width: min(300px, 44vw); left: 14px; }
+  .toast { max-width: 100%; white-space: normal; text-align: left; line-height: 1.4; font-size: 11.5px; }
 }
 
 /* 横屏低高度适配：压缩 HUD 与小屏手机的界面，保证一屏放得下 */
@@ -669,7 +671,11 @@ body.toasting #sport-tip { opacity: 0; }
   #touch-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
   .tbtn { width: 62px; height: 62px; font-size: 13px; }
   .tbtn.small { width: 42px; height: 42px; font-size: 10px; }
-  #touch-buttons { gap: 8px; right: 12px; bottom: 12px; }
+  #touch-buttons {
+    gap: 9px;
+    right: calc(36px + env(safe-area-inset-right));
+    bottom: calc(26px + env(safe-area-inset-bottom));
+  }
   #power-wrap { width: 46vw; bottom: 56px; padding: 8px 12px; }
   #sport-exit { font-size: 10px; bottom: 4px; }
 
@@ -716,6 +722,6 @@ body.toasting #sport-tip { opacity: 0; }
   .panel-head { margin-bottom: 10px; }
   .panel-head h2 { font-size: 16px; }
   .panel-foot { margin-top: 10px; }
-  #toasts { top: 56px; }
-  .toast { padding: 7px 14px; font-size: 12px; }
+  #toasts { top: 50%; left: 12px; max-width: min(260px, 40vw); gap: 5px; }
+  .toast { padding: 6px 11px; font-size: 11px; }
 }
