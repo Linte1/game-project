@@ -1,7 +1,7 @@
 // 大世界：体育公园场景、篮球场、足球场、田径跑道、教练 NPC 与环境
 
 import * as THREE from 'three';
-import { Player } from './player.js?v=9';
+import { Player } from './player.js?v=10';
 
 export const LAYOUT = {
   basketball: {

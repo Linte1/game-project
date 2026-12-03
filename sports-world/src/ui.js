@@ -3,10 +3,10 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js?v=9';
-import { LAYOUT } from './world.js?v=9';
-import { sfx } from './audio.js?v=9';
-import { ICONS, iconFor } from './icons.js?v=9';
+} from './state.js?v=10';
+import { LAYOUT } from './world.js?v=10';
+import { sfx } from './audio.js?v=10';
+import { ICONS, iconFor } from './icons.js?v=10';
 
 /** 各项目常驻玩法教程：桌面与触屏两套按键叫法 */
 const SPORT_GUIDES = {
@@ -40,13 +40,14 @@ const SPORT_GUIDES = {
     desktop: [
       ['WASD', '移动 · Shift 冲刺'],
       ['左键', '发球 / 挥拍'],
-      ['Shift', '扣杀'],
-      ['F', '挑高球']
+      ['Shift', '扣杀 · 打两边线'],
+      ['F', '挑高球 · 压后场']
     ],
     mobile: [
       ['摇杆', '按住屏幕左侧移动'],
       ['动作', '发球 / 挥拍'],
-      ['冲刺', '扣杀']
+      ['冲刺', '高球时扣杀'],
+      ['挑高', '高远球压后场']
     ]
   }
 };

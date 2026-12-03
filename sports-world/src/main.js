@@ -1,13 +1,13 @@
 // 主入口：场景初始化、状态机、相机、输入与主循环
 
 import * as THREE from 'three';
-import { World, LAYOUT } from './world.js?v=9';
-import { Player } from './player.js?v=9';
-import { UI } from './ui.js?v=9';
-import { SportsManager } from './sports.js?v=9';
-import * as S from './state.js?v=9';
-import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=9';
-import { currentSkin } from './state.js?v=9';
+import { World, LAYOUT } from './world.js?v=10';
+import { Player } from './player.js?v=10';
+import { UI } from './ui.js?v=10';
+import { SportsManager } from './sports.js?v=10';
+import * as S from './state.js?v=10';
+import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=10';
+import { currentSkin } from './state.js?v=10';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
@@ -471,6 +471,11 @@ let actionBtn = null;
 const ACTION_LABELS = { explore: '训练', basketball: '投篮', football: '射门', badminton: '挥拍' };
 function setActionLabel(id) {
   if (actionBtn) actionBtn.textContent = ACTION_LABELS[id] || '动作';
+  // 羽毛球用「挑高」替换无用的「要球」
+  const ballEl = document.getElementById('touch-ball');
+  const liftEl = document.getElementById('touch-lift');
+  if (ballEl) ballEl.classList.toggle('hidden', id === 'badminton');
+  if (liftEl) liftEl.classList.toggle('hidden', id !== 'badminton');
 }
 let lastActionHint = 0;
 
@@ -613,6 +618,9 @@ if (isTouch && touchEl) {
 
   const ballEl = document.getElementById('touch-ball');
   bindPress(ballEl, { down: () => sports.onKeyDown('KeyR') });
+
+  const liftEl = document.getElementById('touch-lift');
+  bindPress(liftEl, { down: () => { if (mode === 'sport') sports.liftHit(); } });
 
   const escEl = document.getElementById('touch-esc');
   bindPress(escEl, {

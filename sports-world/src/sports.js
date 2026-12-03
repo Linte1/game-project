@@ -2,10 +2,10 @@
 // 玩家可在场地内自由移动，球有真实飞行、落地、捡球与得分反馈
 
 import * as THREE from 'three';
-import { LAYOUT } from './world.js?v=9';
-import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=9';
-import { sfx } from './audio.js?v=9';
-import { Player } from './player.js?v=9';
+import { LAYOUT } from './world.js?v=10';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=10';
+import { sfx } from './audio.js?v=10';
+import { Player } from './player.js?v=10';
 
 const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1512,6 +1512,8 @@ class BadmintonGame extends FreeSportBase {
     this.aiFake = 0;
     this.lastFakeAt = 0;
     this.landFx = [];
+    this.lastShot = 'normal';   // 玩家上一拍类型：smash / lift / drop / normal
+    this.aiReactTimer = 0;      // AI 对快球的反应延迟
   }
 
   enter() {
@@ -1532,7 +1534,7 @@ class BadmintonGame extends FreeSportBase {
     ui.setPower(0, null, null);
     this.tip(
       '左键发球/挥拍 · Shift 扣杀 · F 挑高球',
-      '点「挥拍」发球/击球 · 「冲刺」扣杀'
+      '点「挥拍」击球 · 「冲刺」扣杀 · 「挑高」高远球'
     );
     this.syncTop();
   }
@@ -1623,6 +1625,19 @@ class BadmintonGame extends FreeSportBase {
     this.tryFake();
   }
 
+  /** 移动端「挑高」按钮：在可击球时直接打一拍高远球 */
+  liftHit() {
+    if (this.ballState === 'serve') return;
+    const quality = this.canPlayerHit();
+    if (quality) {
+      this.doPlayerHit(quality, { lift: true });
+      return;
+    }
+    this.ctx.player.playSwing();
+    sfx.whoosh();
+    this.tryFake();
+  }
+
   /** 空挥假动作：骗对手提前向网前移动 */
   tryFake() {
     if (this.ballState !== 'rally' || this.lastHitter !== 'ai') return;
@@ -1667,14 +1682,14 @@ class BadmintonGame extends FreeSportBase {
     this.syncTip();
   }
 
-  doPlayerHit(quality = 'good') {
+  doPlayerHit(quality = 'good', opts = {}) {
     const b = this.ball.position;
     const p0 = b.clone();
     const forward = this.forwardYaw();
     const p = this.ctx.player.position;
     const reach = Math.hypot(b.x - p.x, b.z - p.z);
-    const smash = !!this.input.smash && b.y > 1.2;
-    const lift = !!this.input.lift;
+    const smash = !!opts.smash || (!!this.input.smash && b.y > 1.2);
+    const lift = !!(opts.lift || this.input.lift);
     // 网前 + W：放小球，让球刚过网就下落
     const drop = !!this.input.forward && this.input.forward > 0.5 && (this.L.netX - p.x) < 1.9;
     const perfect = quality === 'perfect';
@@ -1689,8 +1704,14 @@ class BadmintonGame extends FreeSportBase {
       );
       time = rand(0.95, 1.1);
     } else if (smash) {
-      target = new THREE.Vector3(rand(3.0, 4.6), rand(0.7, 1.3), this.L.center.z + rand(-2.2, 2.2));
-      time = perfect ? rand(0.38, 0.46) : rand(0.5, 0.62);
+      // 扣杀打两条边线、贴地急坠，逼对手横向移动
+      const side = Math.random() < 0.5 ? -1 : 1;
+      target = new THREE.Vector3(
+        rand(6.6, 8.3),
+        rand(0.3, 0.6),
+        this.L.center.z + side * rand(2.3, 2.85)
+      );
+      time = perfect ? rand(0.5, 0.6) : rand(0.58, 0.7);
     } else if (lift) {
       target = new THREE.Vector3(rand(7.0, 8.4), rand(2.4, 3.1), this.L.center.z + rand(-2.4, 2.4));
       time = rand(1.4, 1.6);
@@ -1707,6 +1728,12 @@ class BadmintonGame extends FreeSportBase {
     }
     this.launch(p0, target, time);
     this.lastHitter = 'player';
+    this.lastShot = smash ? 'smash' : lift ? 'lift' : drop ? 'drop' : 'normal';
+    // 快球给 AI 更长的反应延迟；挑高球则让 AI 有时间回位
+    const lvNow = state.skills.badminton.level;
+    if (smash) this.aiReactTimer = Math.max(0.14, rand(0.22, 0.30) - lvNow * 0.006);
+    else if (lift) this.aiReactTimer = 0.05;
+    else this.aiReactTimer = rand(0.1, 0.14);
     this.ctx.player.playSwing();
     if (smash) {
       this.addShake(perfect ? 0.45 : 0.3);
@@ -1738,6 +1765,7 @@ class BadmintonGame extends FreeSportBase {
       this.L.center.z + 2.7
     );
     const depth = this.L.netX - p.x;
+    const lastShot = this.lastShot || 'normal';
     let target;
     let time = 1.0 + Math.random() * 0.2;
     if (miss) {
@@ -1746,6 +1774,14 @@ class BadmintonGame extends FreeSportBase {
         rand(0.4, 1.1),
         this.L.center.z + (Math.random() < 0.5 ? -3.6 : 3.6)
       );
+    } else if (lastShot === 'smash') {
+      // 被扣杀压制：只能被动挑高过渡，下一拍仍由玩家进攻
+      target = new THREE.Vector3(rand(-4.2, -3.2), rand(1.0, 1.4), backhandZ);
+      time = rand(1.3, 1.5);
+    } else if (lastShot === 'lift') {
+      // 被高远球压到后场：回半场高球，把进攻机会让给你
+      target = new THREE.Vector3(rand(-3.6, -2.5), rand(0.9, 1.3), backhandZ);
+      time = rand(1.2, 1.4);
     } else if (depth > 3.0) {
       // 玩家退得太深：放网前小球把人拉上来
       target = new THREE.Vector3(
@@ -1754,8 +1790,8 @@ class BadmintonGame extends FreeSportBase {
         this.L.center.z + rand(-1.2, 1.2)
       );
       time = rand(0.92, 1.08);
-    } else if (lv >= 3 && b.y > 1.7 && Math.random() < 0.22) {
-      // 高等级 AI 抓高球突击
+    } else if (lv >= 3 && b.y > 1.7 && b.x < this.L.netX + 5.0 && Math.random() < 0.22) {
+      // 高等级 AI 抓中场高球突击（压到底线的挑高球无法突击）
       target = new THREE.Vector3(rand(-2.4, -0.4), rand(0.8, 1.4), backhandZ);
       time = rand(0.5, 0.64);
     } else {
@@ -1928,8 +1964,13 @@ class BadmintonGame extends FreeSportBase {
       tx = this.L.netX + 1.1;
       tz = this.L.center.z;
     } else if (this.ballState === 'rally' && this.lastHitter === 'player') {
-      tx = clamp(b.x, this.L.netX + 0.6, 8.4);
-      tz = clamp(b.z, this.L.center.z - 4.2, this.L.center.z + 4.2);
+      // 反应延迟内先不启动，快球因此更容易打穿
+      if (this.aiReactTimer > 0) {
+        this.aiReactTimer = Math.max(0, this.aiReactTimer - dt);
+      } else {
+        tx = clamp(b.x, this.L.netX + 0.6, 8.4);
+        tz = clamp(b.z, this.L.center.z - 4.2, this.L.center.z + 4.2);
+      }
     }
     const dx = tx - this.ai.position.x;
     const dz = tz - this.ai.position.z;
@@ -1953,7 +1994,10 @@ class BadmintonGame extends FreeSportBase {
     this.aiCooldown = Math.max(0, this.aiCooldown - dt);
     if (this.ballState === 'rally' && this.lastHitter === 'player' && this.aiCooldown <= 0) {
       const d = Math.hypot(b.x - this.ai.position.x, b.z - this.ai.position.z);
-      if (b.x > this.L.netX + 0.2 && b.y < 2.7 && d < 2.1) this.aiHit();
+      // 快球更难接：水平速度越快，拦截半径越小
+      const flatSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
+      const reach = flatSpeed > 10 ? 1.6 : 2.1;
+      if (b.x > this.L.netX + 0.2 && b.y < 2.7 && d < reach) this.aiHit();
     }
   }
 
@@ -2047,6 +2091,11 @@ export class SportsManager {
 
   endTraining() {
     if (this.current && this.current.endTraining) this.current.endTraining();
+  }
+
+  /** 移动端「挑高」按钮 */
+  liftHit() {
+    if (this.current && this.current.liftHit) this.current.liftHit();
   }
 
   update(dt, input) {
