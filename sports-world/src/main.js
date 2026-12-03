@@ -1,13 +1,13 @@
 // 主入口：场景初始化、状态机、相机、输入与主循环
 
 import * as THREE from 'three';
-import { World, LAYOUT } from './world.js?v=8';
-import { Player } from './player.js?v=8';
-import { UI } from './ui.js?v=8';
-import { SportsManager } from './sports.js?v=8';
-import * as S from './state.js?v=8';
-import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=8';
-import { currentSkin } from './state.js?v=8';
+import { World, LAYOUT } from './world.js?v=9';
+import { Player } from './player.js?v=9';
+import { UI } from './ui.js?v=9';
+import { SportsManager } from './sports.js?v=9';
+import * as S from './state.js?v=9';
+import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=9';
+import { currentSkin } from './state.js?v=9';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;

@@ -3,10 +3,53 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js?v=8';
-import { LAYOUT } from './world.js?v=8';
-import { sfx } from './audio.js?v=8';
-import { ICONS, iconFor } from './icons.js?v=8';
+} from './state.js?v=9';
+import { LAYOUT } from './world.js?v=9';
+import { sfx } from './audio.js?v=9';
+import { ICONS, iconFor } from './icons.js?v=9';
+
+/** 各项目常驻玩法教程：桌面与触屏两套按键叫法 */
+const SPORT_GUIDES = {
+  basketball: {
+    desktop: [
+      ['WASD', '移动 · Shift 冲刺'],
+      ['左键', '按住蓄力，绿区松开完美出手'],
+      ['Shift', '篮下上篮 / 扣篮'],
+      ['R', '把球召回手上']
+    ],
+    mobile: [
+      ['摇杆', '按住屏幕左侧移动'],
+      ['动作', '按住蓄力，绿区松开'],
+      ['冲刺', '篮下上篮 / 扣篮'],
+      ['要球', '把球召回手上']
+    ]
+  },
+  football: {
+    desktop: [
+      ['WASD', '移动 · Shift 冲刺'],
+      ['左键', '按住蓄力射门，左右摆鼠标踢弧线'],
+      ['R', '把球召回脚下']
+    ],
+    mobile: [
+      ['摇杆', '按住屏幕左侧移动'],
+      ['动作', '按住蓄力，左右滑动踢弧线'],
+      ['要球', '把球召回脚下']
+    ]
+  },
+  badminton: {
+    desktop: [
+      ['WASD', '移动 · Shift 冲刺'],
+      ['左键', '发球 / 挥拍'],
+      ['Shift', '扣杀'],
+      ['F', '挑高球']
+    ],
+    mobile: [
+      ['摇杆', '按住屏幕左侧移动'],
+      ['动作', '发球 / 挥拍'],
+      ['冲刺', '扣杀']
+    ]
+  }
+};
 
 export class UI {
   constructor() {
@@ -85,6 +128,7 @@ export class UI {
       spSub: $('sp-sub'),
       spScore: $('sp-score'),
       sportTip: $('sport-tip'),
+      sportGuide: $('sport-guide'),
       powerWrap: $('power-wrap'),
       pwFill: $('pw-fill'),
       pwMarker: $('pw-marker'),
@@ -406,6 +450,20 @@ export class UI {
 
   sportTip(text) {
     this.el.sportTip.textContent = text;
+  }
+
+  /** 常驻玩法教程：进入项目时渲染，整个训练期间一直显示 */
+  showSportGuide(id, isTouch) {
+    const guide = SPORT_GUIDES[id];
+    if (!guide) {
+      this.el.sportGuide.classList.add('hidden');
+      return;
+    }
+    const rows = (isTouch ? guide.mobile : guide.desktop)
+      .map(([key, text]) => `<div class="sg-row"><span class="sg-key">${key}</span><span class="sg-txt">${text}</span></div>`)
+      .join('');
+    this.el.sportGuide.innerHTML = `<div class="sg-title">玩法</div>${rows}`;
+    this.el.sportGuide.classList.remove('hidden');
   }
 
   showPower(show) {

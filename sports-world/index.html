@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>运动大世界 · Sports World</title>
-<link rel="stylesheet" href="./style.css?v=8" />
+<link rel="stylesheet" href="./style.css?v=9" />
 <script type="importmap">
 {
   "imports": {
@@ -90,7 +90,10 @@
       <div class="sp-score"><span id="sp-score">0</span><small>分</small></div>
     </div>
 
-    <div id="sport-tip" class="glass">按住鼠标左键蓄力，松开投篮</div>
+    <div id="sport-help">
+      <div id="sport-tip" class="glass">按住鼠标左键蓄力，松开投篮</div>
+      <div id="sport-guide" class="glass hidden"></div>
+    </div>
 
     <div id="power-wrap" class="hidden">
       <div class="pw-label">力度</div>
@@ -236,7 +239,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=8"></script>
+  <script type="module" src="./src/main.js?v=9"></script>
 
   <!-- 竖屏提示：要求横屏体验 -->
   <div id="rotate-hint">

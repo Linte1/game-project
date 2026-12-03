@@ -2,10 +2,10 @@
 // 玩家可在场地内自由移动，球有真实飞行、落地、捡球与得分反馈
 
 import * as THREE from 'three';
-import { LAYOUT } from './world.js?v=8';
-import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=8';
-import { sfx } from './audio.js?v=8';
-import { Player } from './player.js?v=8';
+import { LAYOUT } from './world.js?v=9';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=9';
+import { sfx } from './audio.js?v=9';
+import { Player } from './player.js?v=9';
 
 const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2031,6 +2031,7 @@ export class SportsManager {
     this.stop();
     const Ctor = GAMES[id];
     if (!Ctor) return;
+    this.ctx.ui.showSportGuide(id, this.ctx.isTouch);
     this.current = new Ctor(this.ctx);
     this.activeId = id;
     this.current.enter();
