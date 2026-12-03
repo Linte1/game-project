@@ -49,6 +49,34 @@ export function setMusicDucked(ducked) {
   musicGain.gain.setTargetAtTime(ducked ? 0.12 : 0.45, ctx.currentTime, 0.15);
 }
 
+let ambientSrc = null;
+
+/** 环境底噪：低通噪声模拟远处人群与风，音量很低 */
+export function startAmbient() {
+  if (!ctx || ambientSrc) return;
+  const len = Math.floor(ctx.sampleRate * 2);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i += 1) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    data[i] = last * 3.2;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 480;
+  const g = ctx.createGain();
+  g.gain.value = 0.0001;
+  src.connect(lp).connect(g).connect(master);
+  src.start();
+  g.gain.setTargetAtTime(0.05, ctx.currentTime, 1.2);
+  ambientSrc = src;
+}
+
 function tone(freq, dur, opts = {}) {
   if (!ctx) return;
   const {

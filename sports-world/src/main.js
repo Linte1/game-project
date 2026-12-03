@@ -1,13 +1,13 @@
 // 主入口：场景初始化、状态机、相机、输入与主循环
 
 import * as THREE from 'three';
-import { World, LAYOUT } from './world.js?v=7';
-import { Player } from './player.js?v=7';
-import { UI } from './ui.js?v=7';
-import { SportsManager } from './sports.js?v=7';
-import * as S from './state.js?v=7';
-import { initAudio, sfx, startMusic, setMusicDucked } from './audio.js?v=7';
-import { currentSkin } from './state.js?v=7';
+import { World, LAYOUT } from './world.js?v=8';
+import { Player } from './player.js?v=8';
+import { UI } from './ui.js?v=8';
+import { SportsManager } from './sports.js?v=8';
+import * as S from './state.js?v=8';
+import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=8';
+import { currentSkin } from './state.js?v=8';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
@@ -38,6 +38,29 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 
+/* 后处理：桌面端轻量泛光（让灯光、篮筐、计分牌更有质感）；移动端与低端设备自动跳过 */
+let composer = null;
+let bloomEnabled = !isTouch;
+if (bloomEnabled) {
+  (async () => {
+    try {
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/postprocessing/OutputPass.js')
+      ]);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.6, 0.86));
+      composer.addPass(new OutputPass());
+      syncViewport();
+    } catch (err) {
+      composer = null;
+    }
+  })();
+}
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
   62,
@@ -63,8 +86,15 @@ const sports = new SportsManager({
   world,
   vibrate,
   isTouch,
+  slowmo: triggerSlowmo,
   onFinish: handleFinish
 });
+
+/* 进球/得分时的短促慢动作 */
+let hitStop = 0;
+function triggerSlowmo(power = 1) {
+  hitStop = Math.max(hitStop, 0.16 + 0.1 * power);
+}
 
 /* ===================== 状态 ===================== */
 let mode = 'start'; // start | explore | sport | result
@@ -82,6 +112,8 @@ let camYaw = 0;
 let camPitch = 0.30;
 const camDist = 7.6;
 const camRay = new THREE.Raycaster();
+let introT = 1;
+function startCameraIntro() { introT = 0; }
 
 /* ===================== 初始化 ===================== */
 S.loadState();
@@ -122,7 +154,7 @@ function handleSelect(id) {
   S.state.mainSport = id;
   S.saveState();
   ui.showSelect(false);
-  ui.toast(`已选择主修项目：${S.SPORTS[id].icon} ${S.SPORTS[id].name}`, 'quest');
+  ui.toast(`已选择主修项目：${S.SPORTS[id].name}`, 'quest');
   startExplore();
 }
 
@@ -133,7 +165,9 @@ function startExplore() {
   player.teleport(0, 8, Math.PI);
   camYaw = 0;
   camPitch = 0.30;
+  startCameraIntro();
   snapCamera();
+  startAmbient();
   ui.showSelect(false);
   ui.hideResult();
   ui.showHud(true);
@@ -220,6 +254,7 @@ function handleResultBack() {
   ui.showSportHud(false);
   ui.updateHud();
   setActionLabel('explore');
+  startCameraIntro();
   snapCamera();
   requestLock();
 }
@@ -409,6 +444,10 @@ function syncViewport() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
+  if (composer) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+  }
 }
 
 window.addEventListener('resize', syncViewport);
@@ -659,7 +698,7 @@ function updateOrbitCamera(dt) {
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch)
-  ).multiplyScalar(camDist);
+  ).multiplyScalar(camDist * (1 + 0.26 * (1 - introT)));
   const desired = target.clone().add(off);
   resolveCameraObstacle(target, desired);
   camera.position.lerp(desired, Math.min(1, dt * 9));
@@ -673,7 +712,7 @@ function snapCamera() {
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch)
-  ).multiplyScalar(camDist);
+  ).multiplyScalar(camDist * (1 + 0.26 * (1 - introT)));
   const desired = target.clone().add(off);
   resolveCameraObstacle(target, desired);
   camera.position.copy(desired);
@@ -691,7 +730,12 @@ let perfDone = false;
 
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = Math.min(clock.getDelta(), 0.05);
+  // 得分瞬间的短促慢动作
+  if (hitStop > 0) hitStop = Math.max(0, hitStop - rawDt);
+  const dt = hitStop > 0 ? rawDt * 0.32 : rawDt;
+  // 进入场地时的镜头推进
+  if (mode === 'explore' && introT < 1) introT = Math.min(1, introT + rawDt / 1.1);
 
   if (!paused) {
     if (mode === 'explore') {
@@ -737,12 +781,32 @@ function loop() {
       if (fps < 42) {
         renderer.setPixelRatio(1);
         renderer.shadowMap.enabled = false;
+        bloomEnabled = false;
+        composer = null;
       }
     }
   }
 
-  renderer.render(scene, camera);
+  if (composer && bloomEnabled) composer.render();
+  else renderer.render(scene, camera);
 }
+
+/* ===================== 开场与交互音 ===================== */
+
+function hideBoot() {
+  const b = document.getElementById('boot');
+  if (!b) return;
+  b.classList.add('done');
+  setTimeout(() => b.remove(), 700);
+}
+setTimeout(hideBoot, 900);
+window.addEventListener('load', () => setTimeout(hideBoot, 250));
+
+// 所有主按钮统一点击音
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target.closest && e.target.closest('.btn, .sport-card, .panel-close');
+  if (t && !t.disabled) sfx.click();
+}, true);
 
 // 首次相机对准
 snapCamera();

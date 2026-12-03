@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>运动大世界 · Sports World</title>
-<link rel="stylesheet" href="./style.css?v=7" />
+<link rel="stylesheet" href="./style.css?v=8" />
 <script type="importmap">
 {
   "imports": {
@@ -18,6 +18,14 @@
 <body>
   <canvas id="game"></canvas>
   <div id="vignette"></div>
+  <div id="grain"></div>
+
+  <!-- 开场加载 -->
+  <div id="boot">
+    <div class="boot-mark" data-icon="trophy"></div>
+    <div class="boot-title">SPORTS WORLD</div>
+    <div class="boot-bar"><i></i></div>
+  </div>
 
   <!-- 顶部通知 -->
   <div id="toasts"></div>
@@ -26,7 +34,7 @@
   <div id="hud" class="hidden">
     <div id="hud-profile" class="glass">
       <div class="hp-row">
-        <div class="avatar">🏅</div>
+        <div class="avatar" data-icon="user"></div>
         <div class="hp-info">
           <div class="hp-name">
             <span id="txt-title">菜鸟</span>
@@ -41,19 +49,19 @@
 
     <div id="hud-stats" class="glass">
       <div class="stat-row">
-        <span class="stat-label">⚡ 体力</span>
+        <span class="stat-label"><span class="ico" data-icon="bolt"></span>体力</span>
         <div class="bar"><div id="bar-stamina" class="bar-fill stamina"></div></div>
         <span id="txt-stamina" class="stat-val">100</span>
       </div>
       <div class="stat-row">
-        <span class="stat-label" id="txt-skill-label">🏀 熟练度</span>
+        <span class="stat-label" id="txt-skill-label"><span class="ico" data-icon="basketball"></span>熟练度</span>
         <div class="bar"><div id="bar-skill" class="bar-fill skill"></div></div>
         <span id="txt-skill" class="stat-val">Lv.1</span>
       </div>
     </div>
 
     <div id="quest-tracker" class="glass">
-      <div class="qt-title">📋 主线任务 <span class="qt-tag">可做可不做</span></div>
+      <div class="qt-title"><span class="ico" data-icon="clipboard"></span>主线任务 <span class="qt-tag">可做可不做</span></div>
       <div class="qt-name" id="qt-name">新手启程</div>
       <div class="qt-desc" id="qt-desc">完成任意一次体育训练</div>
       <div class="qt-reward" id="qt-reward">奖励：成长 +60</div>
@@ -108,7 +116,7 @@
     <div class="start-bg"></div>
     <div class="start-card">
       <div class="brand">
-        <div class="brand-icon">🏆</div>
+        <div class="brand-icon" data-icon="trophy"></div>
         <div>
           <h1>运动大世界</h1>
           <div class="brand-sub">SPORTS WORLD · 体育开放世界</div>
@@ -120,9 +128,9 @@
         主线任务只是引导，世界随你探索——想练什么就练什么。
       </p>
       <div class="start-features">
-        <div class="feat"><b>🏀</b><span>篮球投篮<br/><small>力度与手感</small></span></div>
-        <div class="feat"><b>⚽</b><span>足球射门<br/><small>瞄准与破门</small></span></div>
-        <div class="feat"><b>🏸</b><span>羽毛球对打<br/><small>移动与挥拍</small></span></div>
+        <div class="feat"><b data-icon="basketball"></b><span>篮球投篮<br/><small>力度与手感</small></span></div>
+        <div class="feat"><b data-icon="football"></b><span>足球射门<br/><small>瞄准与破门</small></span></div>
+        <div class="feat"><b data-icon="badminton"></b><span>羽毛球对打<br/><small>移动与挥拍</small></span></div>
       </div>
       <button id="btn-start" class="btn primary">进入体育公园</button>
       <div class="start-controls">
@@ -135,26 +143,26 @@
   <!-- ===================== 选择主修项目 ===================== -->
   <div id="select-screen" class="screen hidden">
     <div class="select-card">
-      <div class="sys-tag">📡 系统任务</div>
+      <div class="sys-tag"><span class="ico" data-icon="signal"></span>系统任务</div>
       <h2>选择你的主修体育项目</h2>
       <p class="select-sub">系统根据你的体能数据派发了以下三个项目。选择其一作为主修，将获得额外熟练度加成。之后仍可自由练习其他项目。</p>
       <div class="sport-cards" id="sport-cards">
         <div class="sport-card" data-sport="basketball">
-          <div class="sc-icon">🏀</div>
+          <div class="sc-icon" data-icon="basketball"></div>
           <div class="sc-name">篮球</div>
           <div class="sc-desc">在球场上练习投篮。控制力度与方向，连续命中，成为神射手。</div>
           <div class="sc-tags"><span>精准</span><span>手感</span><span>三分</span></div>
           <div class="sc-check">选择</div>
         </div>
         <div class="sport-card" data-sport="football">
-          <div class="sc-icon">⚽</div>
+          <div class="sc-icon" data-icon="football"></div>
           <div class="sc-name">足球</div>
           <div class="sc-desc">站在点球点前，瞄准球门死角，用力量与角度骗过守门员。</div>
           <div class="sc-tags"><span>瞄准</span><span>力量</span><span>射术</span></div>
           <div class="sc-check">选择</div>
         </div>
         <div class="sport-card" data-sport="badminton">
-          <div class="sc-icon">🏸</div>
+          <div class="sc-icon" data-icon="badminton"></div>
           <div class="sc-name">羽毛球</div>
           <div class="sc-desc">与网对面的对手实时对打，跑动到位挥拍回球，先得 11 分获胜。</div>
           <div class="sc-tags"><span>移动</span><span>挥拍</span><span>对打</span></div>
@@ -228,7 +236,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=7"></script>
+  <script type="module" src="./src/main.js?v=8"></script>
 
   <!-- 竖屏提示：要求横屏体验 -->
   <div id="rotate-hint">

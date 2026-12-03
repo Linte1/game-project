@@ -3,9 +3,10 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js?v=7';
-import { LAYOUT } from './world.js?v=7';
-import { sfx } from './audio.js?v=7';
+} from './state.js?v=8';
+import { LAYOUT } from './world.js?v=8';
+import { sfx } from './audio.js?v=8';
+import { ICONS, iconFor } from './icons.js?v=8';
 
 export class UI {
   constructor() {
@@ -15,6 +16,15 @@ export class UI {
     this.lastToastMsg = '';
     this.lastToastAt = -9999;
     this.cache();
+    this.applyIcons();
+  }
+
+  /** 把 HTML 里 data-icon 的占位元素替换成统一线性图标 */
+  applyIcons() {
+    document.querySelectorAll('[data-icon]').forEach((el) => {
+      const svg = ICONS[el.dataset.icon];
+      if (svg) el.innerHTML = svg;
+    });
   }
 
   cache() {
@@ -182,7 +192,7 @@ export class UI {
 
   showResult(data) {
     this.el.resultScreen.classList.remove('hidden');
-    this.el.rsIcon.textContent = data.icon || '🏆';
+    this.el.rsIcon.innerHTML = iconFor(data.icon);
     this.el.rsTitle.textContent = data.title || '训练结束';
     this.el.rsGrade.textContent = data.grade || 'C';
     this.el.rsStats.innerHTML = (data.stats || []).map((s) => (
@@ -237,7 +247,7 @@ export class UI {
         : '';
       return `
         <div class="skill-item ${isMain ? 'main' : ''}">
-          <div class="si-icon">${sp.icon}</div>
+          <div class="si-icon">${iconFor(sp.icon)}</div>
           <div class="si-info">
             <div class="si-top">
               <span>${sp.name}</span>
@@ -256,7 +266,7 @@ export class UI {
   renderQuests() {
     this.el.questsBody.innerHTML = QUESTS.map((q, i) => {
       const status = questStatus(i);
-      const icon = status === 'done' ? '✅' : status === 'active' ? '🎯' : '🔒';
+      const icon = status === 'done' ? ICONS.check : status === 'active' ? ICONS.target : ICONS.lock;
       return `
         <div class="quest-item ${status}">
           <div class="qi-status">${icon}</div>
@@ -280,8 +290,8 @@ export class UI {
 
     const sportId = state.mainSport || 'basketball';
     const sp = SPORTS[sportId];
-    this.el.hudMainSport.textContent = state.mainSport
-      ? `主修项目：${sp.icon} ${sp.name}`
+    this.el.hudMainSport.innerHTML = state.mainSport
+      ? `主修项目：<span class="ico-inline">${iconFor(sp.icon)}</span>${sp.name}`
       : '主修项目：未选择';
 
     const max = 100 + (g.level - 1) * 6;
@@ -291,7 +301,7 @@ export class UI {
     this.el.txtStamina.textContent = `${Math.round(state.stamina)}`;
 
     const pr = skillProgress(sportId);
-    this.el.txtSkillLabel.textContent = `${sp.icon} ${sp.name}熟练度`;
+    this.el.txtSkillLabel.innerHTML = `<span class="ico-inline">${iconFor(sp.icon)}</span>${sp.name}熟练度`;
     this.el.barSkill.style.width = `${(pr.ratio * 100).toFixed(1)}%`;
     this.el.txtSkill.textContent = `Lv.${pr.level}`;
 
@@ -388,7 +398,7 @@ export class UI {
   /* ===================== 体育 HUD ===================== */
 
   sportTop({ icon, name, sub, score, scoreLabel }) {
-    this.el.spIcon.textContent = icon;
+    this.el.spIcon.innerHTML = iconFor(icon);
     this.el.spName.textContent = name;
     this.el.spSub.textContent = sub;
     this.el.spScore.innerHTML = `${score}<small>${scoreLabel || ''}</small>`;

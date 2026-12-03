@@ -2,10 +2,10 @@
 // 玩家可在场地内自由移动，球有真实飞行、落地、捡球与得分反馈
 
 import * as THREE from 'three';
-import { LAYOUT } from './world.js?v=7';
-import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=7';
-import { sfx } from './audio.js?v=7';
-import { Player } from './player.js?v=7';
+import { LAYOUT } from './world.js?v=8';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=8';
+import { sfx } from './audio.js?v=8';
+import { Player } from './player.js?v=8';
 
 const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -131,6 +131,7 @@ class FreeSportBase {
     this.lastHitToast = 0;
     this.fx = [];
     this.shake = 0;
+    this.punch = 0;
     this.raycaster = new THREE.Raycaster();
     ctx.scene.add(this.group);
   }
@@ -194,6 +195,9 @@ class FreeSportBase {
     ).multiplyScalar(this.camDist);
     const desired = target.clone().add(off);
     this.resolveCameraCollision(target, desired);
+    // 进球/得分后的镜头轻推
+    this.punch = Math.max(0, this.punch - dt * 3.2);
+    if (this.punch > 0) desired.lerp(target, this.punch * 0.07);
     this.ctx.camera.position.lerp(desired, Math.min(1, dt * 9));
     this.ctx.camera.lookAt(target);
     this.applyShake(dt, target);
@@ -232,6 +236,13 @@ class FreeSportBase {
 
   addShake(v) {
     this.shake = Math.max(this.shake, v);
+  }
+
+  /** 得分冲击：镜头轻推 + 震动 + 短促慢动作 */
+  impact(power = 1) {
+    this.punch = Math.max(this.punch, 0.6 * power);
+    this.addShake(0.45 * power);
+    if (this.ctx.slowmo) this.ctx.slowmo(power);
   }
 
   applyShake(dt, target) {
@@ -854,7 +865,7 @@ class BasketballGame extends FreeSportBase {
     const bonus = this.streak >= 3 ? Math.min(3, Math.floor(this.streak / 3)) : 0;
     this.score += this.points + bonus;
     this.netShake = 0.7;
-    this.addShake(0.5);
+    this.impact(1);
     const h = this.targetHoop || this.hoops[0];
     this.spawnBurst(new THREE.Vector3(h.x, Math.max(2.6, h.y - 0.2), h.z), 0xffd08a, 24, 5.2);
     sfx.score();
@@ -864,7 +875,7 @@ class BasketballGame extends FreeSportBase {
     this.ctx.vibrate?.(50);
     // 检查成就
     const unlocked = checkAchievements();
-    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
+    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.title} · 获得新皮肤！`, 'good'));
     const label = this.pendingLabel || (this.points === 3 ? '三分命中！' : '进球！');
     this.pendingLabel = null;
     this.ctx.ui.toast(`${label} +${this.points}${bonus ? ` · 连中奖励 +${bonus}` : ''}`, 'good');
@@ -1432,7 +1443,7 @@ class FootballGame extends FreeSportBase {
     this.score += 1;
     this.onTarget += 1;
     this.ballCurve = 0;
-    this.addShake(0.5);
+    this.impact(1);
     if (goal) this.spawnBurst(new THREE.Vector3(goal.x, this.goalHeight * 0.55, goal.z), 0x7cfc9b, 24, 5);
     sfx.score();
     sfx.cheer();
@@ -1441,7 +1452,7 @@ class FootballGame extends FreeSportBase {
     this.ctx.vibrate?.(50);
     state.stats.totalScores += 1;
     const unlocked = checkAchievements();
-    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
+    unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.title} · 获得新皮肤！`, 'good'));
     this.ctx.ui.toast('进球！漂亮！', 'good');
     this.ballState = 'loose';
     this.pendingReturn = 1.6;
@@ -1858,6 +1869,7 @@ class BadmintonGame extends FreeSportBase {
     this.server = winner;
     if (winner === 'player') {
       this.playerScore += 1;
+      this.impact(0.8);
       sfx.score();
       sfx.cheer();
       sfx.celebrate();
@@ -1865,7 +1877,7 @@ class BadmintonGame extends FreeSportBase {
       this.ctx.vibrate?.(30);
       state.stats.totalScores += 1;
       const unlocked = checkAchievements();
-      unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.icon} ${a.title} · 获得新皮肤！`, 'good'));
+      unlocked.forEach((a) => this.ctx.ui.toast(`成就解锁：${a.title} · 获得新皮肤！`, 'good'));
       this.ctx.ui.toast(`得分！${reason}`, 'good');
     } else {
       this.aiScore += 1;
