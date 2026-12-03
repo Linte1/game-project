@@ -793,15 +793,22 @@ body.toasting #sport-guide { opacity: 0; }
   .mo-diff { margin-top: 5px; font-size: 9px; padding: 1px 7px; }
 
   /* 结算 / 暂停 / 面板 */
-  .result-card { width: min(520px, 94vw); padding: 14px 22px; border-radius: 16px; }
-  .rs-icon { font-size: 26px; }
-  .result-card h2 { font-size: 17px; margin: 2px 0 6px; }
-  .rs-grade { font-size: 38px; margin-bottom: 8px; }
-  .rs-stats { gap: 6px; margin-bottom: 8px; }
-  .rs-stat { padding: 6px; }
-  .rs-stat b { font-size: 15px; }
-  .rs-exp { padding: 8px 12px; margin-bottom: 10px; }
-  #btn-result-retry { margin-bottom: 6px; }
+  .result-card {
+    width: min(560px, 94vw); max-height: calc(100vh - 16px);
+    padding: 10px 18px; border-radius: 16px; overflow-y: auto;
+  }
+  .rs-icon { display: none; }
+  .result-card h2 { font-size: 15px; margin: 0 0 4px; }
+  .rs-grade { font-size: 26px; margin-bottom: 5px; }
+  .rs-stats { grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; }
+  .rs-stat { padding: 4px 6px; }
+  .rs-stat b { font-size: 13px; }
+  .rs-stat span { font-size: 9.5px; }
+  .rs-exp { padding: 6px 10px; margin-bottom: 8px; }
+  .rs-exp-row { font-size: 10.5px; }
+  .rs-exp-row + .rs-exp-row { margin-top: 4px; }
+  .rs-exp-row b { font-size: 11px; }
+  #btn-result-retry { margin-bottom: 5px; }
   .pause-card, .panel-card { padding: 16px 20px; border-radius: 16px; }
   .pause-card h2 { font-size: 19px; }
   .pause-sub { margin: 4px 0 12px; }
@@ -810,6 +817,23 @@ body.toasting #sport-guide { opacity: 0; }
   .panel-foot { margin-top: 10px; }
   #toasts { top: 50%; left: 12px; max-width: min(260px, 40vw); gap: 5px; }
   .toast { padding: 6px 11px; font-size: 11px; }
+}
+
+/* 超矮横屏（如小屏手机横屏）：再压缩结算卡，保证两颗按钮不用滚动就能点到 */
+@media (orientation: landscape) and (max-height: 360px) {
+  .result-card { padding: 6px 14px; }
+  .result-card h2 { font-size: 13px; margin: 0 0 2px; }
+  .rs-grade { font-size: 20px; margin-bottom: 3px; }
+  .rs-stats { gap: 3px; margin-bottom: 4px; }
+  .rs-stat { padding: 3px 5px; }
+  .rs-stat b { font-size: 12px; }
+  .rs-stat span { font-size: 9px; }
+  .rs-exp { padding: 4px 9px; margin-bottom: 5px; }
+  .rs-exp-row { font-size: 10px; }
+  .rs-exp-row + .rs-exp-row { margin-top: 3px; }
+  .rs-exp-row b { font-size: 10.5px; }
+  #btn-result-retry { margin-bottom: 4px; }
+  .result-card .btn { padding: 8px 16px; font-size: 13px; }
 }
 
 /* ===================== 视觉质感升级 ===================== */

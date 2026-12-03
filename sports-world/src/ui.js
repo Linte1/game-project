@@ -3,10 +3,10 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js?v=11';
-import { LAYOUT } from './world.js?v=11';
-import { sfx } from './audio.js?v=11';
-import { ICONS, iconFor } from './icons.js?v=11';
+} from './state.js?v=12';
+import { LAYOUT } from './world.js?v=12';
+import { sfx } from './audio.js?v=12';
+import { ICONS, iconFor } from './icons.js?v=12';
 
 /** 各项目常驻玩法教程：桌面与触屏两套按键叫法 */
 const SPORT_GUIDES = {
