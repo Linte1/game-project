@@ -1,13 +1,13 @@
 // 主入口：场景初始化、状态机、相机、输入与主循环
 
 import * as THREE from 'three';
-import { World, LAYOUT } from './world.js?v=10';
-import { Player } from './player.js?v=10';
-import { UI } from './ui.js?v=10';
-import { SportsManager } from './sports.js?v=10';
-import * as S from './state.js?v=10';
-import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=10';
-import { currentSkin } from './state.js?v=10';
+import { World, LAYOUT } from './world.js?v=11';
+import { Player } from './player.js?v=11';
+import { UI } from './ui.js?v=11';
+import { SportsManager } from './sports.js?v=11';
+import * as S from './state.js?v=11';
+import { initAudio, sfx, startMusic, setMusicDucked, startAmbient } from './audio.js?v=11';
+import { currentSkin } from './state.js?v=11';
 
 const canvas = document.getElementById('game');
 const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
@@ -104,6 +104,9 @@ let returnPos = null;
 let locked = false;
 let pauseOpenedAt = -9999;
 let lastResultSport = null;
+let lastResultMode = 'free';
+let pendingSportId = null;
+let trainMode = 'free';
 
 const keys = Object.create(null);
 
@@ -124,7 +127,9 @@ ui.bind({
   onResultRetry: handleResultRetry,
   onResume: closePause,
   onReset: handleReset,
-  onClosePanel: () => closePanel()
+  onClosePanel: () => closePanel(),
+  onModeSelect: chooseSportMode,
+  onModeBack: closeSportMode
 });
 
 ui.showStart(true, S.hasProgress());
@@ -186,12 +191,55 @@ function handleReset() {
 
 /* ===================== 训练 ===================== */
 
-function startTraining(id) {
+/** 走到球场按 E / 点触屏「训练」：先选择训练方式 */
+function openSportMode(id) {
+  if (mode !== 'explore' || paused) return;
+  if (S.state.stamina < 12) {
+    ui.toast('体力不足，先休息一下再训练', 'warn');
+    return;
+  }
+  // 羽毛球仍保持原样：直接开打，不需要选择模式
+  if (id === 'badminton') {
+    startTraining(id, 'free');
+    return;
+  }
+  pendingSportId = id;
+  paused = true;
+  pauseOpenedAt = performance.now();
+  setMusicDucked(true);
+  ui.showMode(id);
+  ui.setPrompt(null);
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+
+function closeSportMode() {
+  if (!ui.modeOpen()) return;
+  pendingSportId = null;
+  paused = false;
+  pauseOpenedAt = -9999;
+  setMusicDucked(false);
+  ui.hideMode();
+  requestLock();
+}
+
+function chooseSportMode(m) {
+  const id = pendingSportId;
+  if (!id) return;
+  pendingSportId = null;
+  paused = false;
+  pauseOpenedAt = -9999;
+  setMusicDucked(false);
+  ui.hideMode();
+  startTraining(id, m === 'ai' ? 'ai' : 'free');
+}
+
+function startTraining(id, chosenMode = 'free') {
   if (mode !== 'explore') return;
   if (S.state.stamina < 12) {
     ui.toast('体力不足，先休息一下再训练', 'warn');
     return;
   }
+  trainMode = chosenMode;
   returnPos = { x: player.position.x, z: player.position.z, facing: player.facing };
   mode = 'sport';
   activeZone = null;
@@ -200,7 +248,7 @@ function startTraining(id) {
   ui.showHud(false);
   ui.showSportHud(true);
   ui.setCountdown(null);
-  sports.start(id);
+  sports.start(id, trainMode);
   setActionLabel(id);
   requestLock();
 }
@@ -208,6 +256,7 @@ function startTraining(id) {
 function handleFinish(result) {
   if (mode !== 'sport') return;
   lastResultSport = result.sportId;
+  lastResultMode = trainMode;
   sports.stop();
   ui.hideSportUI();
   ui.showSportHud(false);
@@ -276,7 +325,8 @@ function handleResultRetry() {
   ui.hideSportUI();
   S.state.stamina = Math.max(S.state.stamina, 40);
   S.saveState();
-  sports.start(lastResultSport);
+  trainMode = lastResultMode;
+  sports.start(lastResultSport, trainMode);
   setActionLabel(lastResultSport);
   requestLock();
 }
@@ -329,6 +379,7 @@ function unlockHint(id, level) {
 function handleEscape() {
   if (performance.now() - pauseOpenedAt < 380) return;
   if (mode === 'result') return;
+  if (ui.modeOpen()) { closeSportMode(); return; }
   if (mode === 'sport') { exitTraining(); return; }
   if (ui.panelOpen()) { closePanel(); return; }
   if (paused) { closePause(); return; }
@@ -420,7 +471,7 @@ window.addEventListener('keydown', (e) => {
   if (mode !== 'explore' || paused) return;
 
   if (e.code === 'KeyE' && activeZone) {
-    startTraining(activeZone.id);
+    openSportMode(activeZone.id);
   } else if (e.code === 'KeyK') {
     openPanel('skills');
   } else if (e.code === 'KeyJ') {
@@ -595,7 +646,7 @@ if (isTouch && touchEl) {
   bindPress(actionEl, {
     down: () => {
       if (mode === 'sport') sports.onMouseDown();
-      else if (mode === 'explore' && activeZone) startTraining(activeZone.id);
+      else if (mode === 'explore' && activeZone) openSportMode(activeZone.id);
       else if (mode === 'explore' && performance.now() - lastActionHint > 1600) {
         lastActionHint = performance.now();
         ui.toast('走到球场边再点「训练」开始', 'warn');

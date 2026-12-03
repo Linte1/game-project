@@ -2,10 +2,10 @@
 // 玩家可在场地内自由移动，球有真实飞行、落地、捡球与得分反馈
 
 import * as THREE from 'three';
-import { LAYOUT } from './world.js?v=10';
-import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=10';
-import { sfx } from './audio.js?v=10';
-import { Player } from './player.js?v=10';
+import { LAYOUT } from './world.js?v=11';
+import { state, spendStamina, regenStamina, maxStamina, checkAchievements, currentSkin } from './state.js?v=11';
+import { sfx } from './audio.js?v=11';
+import { Player } from './player.js?v=11';
 
 const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -114,8 +114,12 @@ function disposeGroup(group) {
 /* ===================== 自由运动基类 ===================== */
 
 class FreeSportBase {
-  constructor(ctx, ballRadius, ballType) {
+  constructor(ctx, ballRadius, ballType, opts = {}) {
     this.ctx = ctx;
+    this.mode = opts.mode === 'ai' ? 'ai' : 'free';
+    this.ai = null;
+    this.aiLabel = '简单';
+    this.pickupBlock = 0;
     this.group = new THREE.Group();
     this.ball = makeBall(ballRadius, ballType);
     this.ball.position.set(0, 1, 0);
@@ -323,13 +327,123 @@ class FreeSportBase {
     const p = this.ctx.player.position;
     return Math.hypot(this.ball.position.x - p.x, this.ball.position.z - p.z);
   }
+
+  /* ---------- AI 对抗：随熟练度缩放的防守者 ---------- */
+
+  /** 按该项目熟练度生成 AI 防守者，等级越高反应越快、抢断范围越大 */
+  setupAiDefender(level, colors, spawn) {
+    this.aiDiff = level <= 2 ? 0 : level <= 4 ? 1 : 2;
+    this.aiLabel = ['简单', '普通', '困难'][this.aiDiff];
+    this.aiReaction = [0.34, 0.18, 0.07][this.aiDiff];
+    this.aiStealRange = [1.05, 1.35, 1.7][this.aiDiff];
+    this.aiStealCdBase = [3.2, 2.2, 1.4][this.aiDiff];
+    this.aiSprint = this.aiDiff === 2;
+    this.aiStealCd = 1.2;
+    this.aiThink = 0;
+    this.aiSeed = Math.random() * 10;
+    this.aiTargetX = spawn.x;
+    this.aiTargetZ = spawn.z;
+    this.ai = new Player(this.ctx.scene, colors);
+    this.ai.teleport(spawn.x, spawn.z, Math.PI);
+  }
+
+  disposeAiDefender() {
+    if (!this.ai) return;
+    this.ai.locked = true;
+    this.ctx.scene.remove(this.ai.root);
+    this.ai = null;
+  }
+
+  /** 每帧驱动防守 AI：追踪持球者，靠近后按冷却尝试抢断 */
+  updateAiDefender(dt) {
+    const ai = this.ai;
+    if (!ai) return;
+    this.aiStealCd = Math.max(0, this.aiStealCd - dt);
+    this.pickupBlock = Math.max(0, this.pickupBlock - dt);
+    const p = this.ctx.player.position;
+    const a = ai.position;
+    const engage = this.ballState === 'held';
+
+    if (engage) {
+      this.aiThink -= dt;
+      if (this.aiThink <= 0) {
+        this.aiThink = this.aiReaction;
+        this.aiTargetX = p.x;
+        this.aiTargetZ = p.z;
+      }
+    } else {
+      // 球不在玩家手里：停住不动，给玩家留出捡球空间
+      this.aiTargetX = a.x;
+      this.aiTargetZ = a.z;
+    }
+
+    const dx = this.aiTargetX - a.x;
+    const dz = this.aiTargetZ - a.z;
+    const distTarget = Math.hypot(dx, dz);
+    const gap = Math.hypot(p.x - a.x, p.z - a.z);
+
+    // 简单难度会周期性愣神，给玩家出手空间
+    const distracted = this.aiDiff === 0 && engage
+      && ((performance.now() / 1000 + this.aiSeed) % 2.2) < 0.5;
+
+    let mx = 0;
+    let mz = 0;
+    if (engage && !distracted && distTarget > this.aiStealRange * 0.9) {
+      mx = dx / distTarget;
+      mz = dz / distTarget;
+    }
+    ai.update(dt, {
+      moveX: mx,
+      moveZ: mz,
+      sprint: this.aiSprint && engage && gap > 2.6 && !distracted
+    });
+
+    if (gap > 0.15) {
+      const yaw = Math.atan2(p.x - a.x, p.z - a.z);
+      ai.facing = yaw;
+      ai.body.rotation.y = yaw;
+    }
+
+    if (engage && this.aiStealCd <= 0 && gap < this.aiStealRange) this.aiSteal();
+  }
+
+  /** 抢断：把球从玩家手里拨向 AI 一侧，玩家需要重新捡球 */
+  aiSteal() {
+    this.aiStealCd = this.aiStealCdBase;
+    const p = this.ctx.player.position;
+    const a = this.ai.position;
+    const dx = a.x - p.x;
+    const dz = a.z - p.z;
+    const len = Math.hypot(dx, dz) || 1;
+    this.ballState = 'loose';
+    this.ball.visible = true;
+    this.pickupBlock = 0.85;
+    this.ball.position.set(
+      p.x + (dx / len) * 1.2,
+      1.05,
+      p.z + (dz / len) * 1.2
+    );
+    this.ballVel.set((dx / len) * 5.5 + rand(-0.8, 0.8), 2.6, (dz / len) * 5.5 + rand(-0.8, 0.8));
+    this.charging = false;
+    this.layup = null;
+    if (this.aimLine) this.aimLine.visible = false;
+    if (this.landingRing) this.landingRing.visible = false;
+    this.ctx.ui.showPower(false);
+    this.ctx.ui.setPower(0, null, null);
+    this.ctx.ui.toast('被 AI 抢断了！', 'warn');
+    this.ctx.vibrate?.(35);
+    this.addShake(0.22);
+    sfx.bounce();
+    this.ai.playCelebrate();
+    this.syncTip();
+  }
 }
 
 /* ===================== 篮球 ===================== */
 
 class BasketballGame extends FreeSportBase {
-  constructor(ctx) {
-    super(ctx, 0.12, 'basketball');
+  constructor(ctx, opts = {}) {
+    super(ctx, 0.12, 'basketball', opts);
     this.id = 'basketball';
     this.hoops = [
       { x: -50, y: 3.05, z: -52.45, boardZ: -52.9, side: -1 },
@@ -374,10 +488,16 @@ class BasketballGame extends FreeSportBase {
       '按住左键蓄力投篮 · 靠近球自动拾取',
       '按住「投篮」蓄力 · 靠近球自动拾取'
     );
+    if (this.mode === 'ai') {
+      this.setupAiDefender(state.skills.basketball.level, {
+        jersey: 0xef4444, shorts: 0x1b2a45, skin: 0xe8bb8f, number: '23'
+      }, { x: -50, z: -45.5 });
+    }
     this.syncTop();
   }
 
   exit() {
+    this.disposeAiDefender();
     this.dispose();
   }
 
@@ -391,8 +511,8 @@ class BasketballGame extends FreeSportBase {
     }
     this.ctx.ui.sportTop({
       icon: '🏀',
-      name: '篮球自由训练',
-      sub: `命中 ${this.made} / ${this.shots}（${rate}%）· ${this.streak > 0 ? `连中 ${this.streak}` : '自由练习'}${zone}`,
+      name: this.mode === 'ai' ? '篮球 AI 对抗' : '篮球自由训练',
+      sub: `命中 ${this.made} / ${this.shots}（${rate}%）· ${this.streak > 0 ? `连中 ${this.streak}` : '自由练习'}${zone}${this.mode === 'ai' ? ` · AI:${this.aiLabel}` : ''}`,
       score: String(this.score),
       scoreLabel: '分'
     });
@@ -624,6 +744,7 @@ class BasketballGame extends FreeSportBase {
     const inp = input || {};
     this.layupCd = Math.max(0, this.layupCd - dt);
     this.movePlayer(dt, { ...inp, dribble: this.ballState === 'held' && !this.charging });
+    this.updateAiDefender(dt);
 
     if (this.ballState === 'layup') {
       this.stepLayup(dt);
@@ -656,7 +777,7 @@ class BasketballGame extends FreeSportBase {
       this.aimLine.visible = false;
       this.stepLoose(dt);
       this.checkBounds(dt);
-      if (this.farFromPlayer() < 1.25 && this.ball.position.y < 1.4) {
+      if (this.pickupBlock <= 0 && this.farFromPlayer() < 1.25 && this.ball.position.y < 1.4) {
         this.ballState = 'held';
         this.ballVel.set(0, 0, 0);
         sfx.click();
@@ -895,7 +1016,7 @@ class BasketballGame extends FreeSportBase {
     sfx.whistle();
     this.ctx.onFinish({
       sportId: 'basketball',
-      title: '篮球自由训练结束',
+      title: this.mode === 'ai' ? '篮球 AI 对抗结束' : '篮球自由训练结束',
       icon: '🏀',
       grade,
       score: this.score,
@@ -906,7 +1027,8 @@ class BasketballGame extends FreeSportBase {
         { label: '总得分', value: `${this.score}` },
         { label: '命中', value: `${this.made} / ${this.shots}` },
         { label: '命中率', value: `${Math.round(rate * 100)}%` },
-        { label: '最高连中', value: `${this.bestStreak}` }
+        { label: '最高连中', value: `${this.bestStreak}` },
+        { label: '模式', value: this.mode === 'ai' ? `AI · ${this.aiLabel}` : '自由训练' }
       ]
     });
   }
@@ -915,8 +1037,8 @@ class BasketballGame extends FreeSportBase {
 /* ===================== 足球 ===================== */
 
 class FootballGame extends FreeSportBase {
-  constructor(ctx) {
-    super(ctx, 0.12, 'football');
+  constructor(ctx, opts = {}) {
+    super(ctx, 0.12, 'football', opts);
     this.id = 'football';
     const L = LAYOUT.football;
     this.goals = [
@@ -1024,10 +1146,16 @@ class FootballGame extends FreeSportBase {
       '按住左键蓄力射门 · 左右移动鼠标踢弧线',
       '按住「射门」蓄力 · 左右滑动踢弧线'
     );
+    if (this.mode === 'ai') {
+      this.setupAiDefender(state.skills.football.level, {
+        jersey: 0x3b82f6, shorts: 0x122033, skin: 0xe8bb8f, number: '9'
+      }, { x: 50, z: -46 });
+    }
     this.syncTop();
   }
 
   exit() {
+    this.disposeAiDefender();
     this.dispose();
   }
 
@@ -1038,8 +1166,8 @@ class FootballGame extends FreeSportBase {
       : '';
     this.ctx.ui.sportTop({
       icon: '⚽',
-      name: '足球自由训练',
-      sub: `进球 ${this.score} / 射门 ${this.shots}（${rate}%）· 自由带球${curveTag}`,
+      name: this.mode === 'ai' ? '足球 AI 对抗' : '足球自由训练',
+      sub: `进球 ${this.score} / 射门 ${this.shots}（${rate}%）· ${this.mode === 'ai' ? `AI:${this.aiLabel}` : '自由带球'}${curveTag}`,
       score: String(this.score),
       scoreLabel: '球'
     });
@@ -1212,6 +1340,7 @@ class FootballGame extends FreeSportBase {
   update(dt, input) {
     this.movePlayer(dt, input);
     this.updateKeeper(dt);
+    this.updateAiDefender(dt);
 
     if (this.ballState === 'held') {
       if (this.charging) this.power = Math.min(1, this.power + dt / 1.45);
@@ -1241,7 +1370,7 @@ class FootballGame extends FreeSportBase {
       this.aimLine.visible = false;
       this.stepLoose(dt);
       this.checkBounds(dt);
-      if (this.farFromPlayer() < 1.25 && this.ball.position.y < 1.2) {
+      if (this.pickupBlock <= 0 && this.farFromPlayer() < 1.25 && this.ball.position.y < 1.2) {
         this.ballState = 'held';
         this.ballVel.set(0, 0, 0);
         sfx.click();
@@ -1474,7 +1603,7 @@ class FootballGame extends FreeSportBase {
     sfx.whistle();
     this.ctx.onFinish({
       sportId: 'football',
-      title: '足球自由训练结束',
+      title: this.mode === 'ai' ? '足球 AI 对抗结束' : '足球自由训练结束',
       icon: '⚽',
       grade,
       score: this.score,
@@ -1485,7 +1614,8 @@ class FootballGame extends FreeSportBase {
         { label: '进球', value: `${this.score}` },
         { label: '射门', value: `${this.shots}` },
         { label: '射正率', value: `${onTargetRate}%` },
-        { label: '被扑救', value: `${this.saves}` }
+        { label: '被扑救', value: `${this.saves}` },
+        { label: '模式', value: this.mode === 'ai' ? `AI · ${this.aiLabel}` : '自由训练' }
       ]
     });
   }
@@ -2071,12 +2201,12 @@ export class SportsManager {
     this.activeId = null;
   }
 
-  start(id) {
+  start(id, mode = 'free') {
     this.stop();
     const Ctor = GAMES[id];
     if (!Ctor) return;
-    this.ctx.ui.showSportGuide(id, this.ctx.isTouch);
-    this.current = new Ctor(this.ctx);
+    this.ctx.ui.showSportGuide(id, this.ctx.isTouch, mode);
+    this.current = new Ctor(this.ctx, { mode });
     this.activeId = id;
     this.current.enter();
   }

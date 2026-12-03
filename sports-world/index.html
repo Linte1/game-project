@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>运动大世界 · Sports World</title>
-<link rel="stylesheet" href="./style.css?v=10" />
+<link rel="stylesheet" href="./style.css?v=11" />
 <script type="importmap">
 {
   "imports": {
@@ -176,6 +176,29 @@
     </div>
   </div>
 
+  <!-- ===================== 训练模式选择 ===================== -->
+  <div id="mode-screen" class="screen hidden">
+    <div class="mode-card">
+      <div class="sys-tag"><span class="ico" data-icon="signal"></span>训练设置</div>
+      <h2 id="mode-title">篮球训练</h2>
+      <p class="mode-sub">选择训练方式。AI 对抗会贴身防守、伺机抢断，强度随你的熟练度从简单逐步提升。</p>
+      <div class="mode-options">
+        <button class="mode-option" data-mode="free">
+          <div class="mo-icon" data-icon="target"></div>
+          <div class="mo-name">自由训练</div>
+          <div class="mo-desc">没有干扰，专注练习手感与得分</div>
+        </button>
+        <button class="mode-option ai" data-mode="ai">
+          <div class="mo-icon" data-icon="bolt"></div>
+          <div class="mo-name">AI 对抗</div>
+          <div class="mo-desc" id="mode-ai-desc">AI 会贴身防守并抢断</div>
+          <div class="mo-diff" id="mode-ai-diff">难度 · 简单</div>
+        </button>
+      </div>
+      <button id="btn-mode-back" class="btn ghost">返回</button>
+    </div>
+  </div>
+
   <!-- ===================== 训练结算 ===================== -->
   <div id="result-screen" class="screen hidden">
     <div class="result-card">
@@ -240,7 +263,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=10"></script>
+  <script type="module" src="./src/main.js?v=11"></script>
 
   <!-- 竖屏提示：要求横屏体验 -->
   <div id="rotate-hint">

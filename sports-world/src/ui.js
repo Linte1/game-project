@@ -3,10 +3,10 @@
 import {
   state, SPORTS, SPORT_IDS, QUESTS, growthInfo, skillProgress,
   activeQuest, questStatus, expNeed
-} from './state.js?v=10';
-import { LAYOUT } from './world.js?v=10';
-import { sfx } from './audio.js?v=10';
-import { ICONS, iconFor } from './icons.js?v=10';
+} from './state.js?v=11';
+import { LAYOUT } from './world.js?v=11';
+import { sfx } from './audio.js?v=11';
+import { ICONS, iconFor } from './icons.js?v=11';
 
 /** 各项目常驻玩法教程：桌面与触屏两套按键叫法 */
 const SPORT_GUIDES = {
@@ -52,6 +52,14 @@ const SPORT_GUIDES = {
   }
 };
 
+/** AI 对抗难度：随该项目熟练度从简单到困难 */
+export function aiDiffLabel(id) {
+  const lv = (state.skills[id] && state.skills[id].level) || 1;
+  if (lv <= 2) return '简单';
+  if (lv <= 4) return '普通';
+  return '困难';
+}
+
 export class UI {
   constructor() {
     this.selectedSport = null;
@@ -78,6 +86,7 @@ export class UI {
       sportHud: $('sport-hud'),
       startScreen: $('start-screen'),
       selectScreen: $('select-screen'),
+      modeScreen: $('mode-screen'),
       resultScreen: $('result-screen'),
       panelSkills: $('panel-skills'),
       panelQuests: $('panel-quests'),
@@ -105,6 +114,11 @@ export class UI {
       btnStart: $('btn-start'),
       btnSelectConfirm: $('btn-select-confirm'),
       sportCards: document.querySelectorAll('.sport-card'),
+      modeTitle: $('mode-title'),
+      modeAiDesc: $('mode-ai-desc'),
+      modeAiDiff: $('mode-ai-diff'),
+      modeOptions: document.querySelectorAll('.mode-option'),
+      btnModeBack: $('btn-mode-back'),
 
       rsIcon: $('rs-icon'),
       rsTitle: $('rs-title'),
@@ -159,6 +173,20 @@ export class UI {
       sfx.click();
       handlers.onSelect && handlers.onSelect(this.selectedSport);
     });
+
+    this.el.modeOptions.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        handlers.onModeSelect && handlers.onModeSelect(btn.dataset.mode);
+      });
+    });
+
+    if (this.el.btnModeBack) {
+      this.el.btnModeBack.addEventListener('click', () => {
+        sfx.click();
+        handlers.onModeBack && handlers.onModeBack();
+      });
+    }
 
     this.el.btnResultBack.addEventListener('click', () => {
       sfx.click();
@@ -217,6 +245,25 @@ export class UI {
 
   showHud(show) {
     this.el.hud.classList.toggle('hidden', !show);
+  }
+
+  /** 训练模式选择：自由训练 / AI 对抗，并显示当前熟练度对应的 AI 难度 */
+  showMode(id) {
+    const sp = SPORTS[id];
+    if (!sp) return;
+    this.el.modeTitle.textContent = `${sp.name}训练`;
+    const label = aiDiffLabel(id);
+    this.el.modeAiDesc.textContent = `AI 会贴身防守并抢断 · 当前难度：${label}`;
+    this.el.modeAiDiff.textContent = `难度 · ${label}`;
+    this.el.modeScreen.classList.remove('hidden');
+  }
+
+  hideMode() {
+    this.el.modeScreen.classList.add('hidden');
+  }
+
+  modeOpen() {
+    return !this.el.modeScreen.classList.contains('hidden');
   }
 
   showSportHud(show) {
@@ -454,7 +501,7 @@ export class UI {
   }
 
   /** 常驻玩法教程：进入项目时渲染，整个训练期间一直显示 */
-  showSportGuide(id, isTouch) {
+  showSportGuide(id, isTouch, trainMode = 'free') {
     const guide = SPORT_GUIDES[id];
     if (!guide) {
       this.el.sportGuide.classList.add('hidden');
@@ -463,7 +510,10 @@ export class UI {
     const rows = (isTouch ? guide.mobile : guide.desktop)
       .map(([key, text]) => `<div class="sg-row"><span class="sg-key">${key}</span><span class="sg-txt">${text}</span></div>`)
       .join('');
-    this.el.sportGuide.innerHTML = `<div class="sg-title">玩法</div>${rows}`;
+    const aiRow = trainMode === 'ai'
+      ? `<div class="sg-row sg-ai"><span class="sg-key">AI</span><span class="sg-txt">贴身抢断 · 难度：${aiDiffLabel(id)}</span></div>`
+      : '';
+    this.el.sportGuide.innerHTML = `<div class="sg-title">玩法</div>${rows}${aiRow}`;
     this.el.sportGuide.classList.remove('hidden');
   }
 
