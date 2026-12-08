@@ -89,7 +89,7 @@
   <view class="menu-card glass">
     <view class="menu-item" bindtap="goWebsite">
       <view class="menu-icon">🌐</view>
-      <view class="menu-label">星火公益官网</view>
+      <view class="menu-label">星心汇官网</view>
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="contactOrg">
@@ -106,7 +106,7 @@
 
   <!-- 公益资质说明 -->
   <view class="foot-meta">
-    <view class="text-mute">星火公益 · Charity World</view>
+    <view class="text-mute">星心汇 · Charity World</view>
     <view class="text-mute">公益资质编号: 待申请</view>
     <view class="text-mute">© 2026 让善意可及</view>
   </view>

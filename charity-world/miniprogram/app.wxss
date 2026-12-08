@@ -1,4 +1,4 @@
-/* 星火公益小程序 全局样式 */
+/* 星心汇小程序 全局样式 */
 page {
   background: linear-gradient(180deg, #0a0e1a 0%, #121828 100%);
   color: #ffffff;

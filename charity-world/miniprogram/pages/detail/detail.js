@@ -118,13 +118,13 @@ Page({
   onShareAppMessage() {
     const a = this.data.activity;
     return {
-      title: `【星火公益】${a.title} —— 加入我们，让善意可及`,
+      title: `【星心汇】${a.title} —— 加入我们，让善意可及`,
       path: `/pages/detail/detail?id=${a.id}`
     };
   },
 
   onShareTimeline() {
     const a = this.data.activity;
-    return { title: `星火公益 · ${a.title}`, query: `id=${a.id}` };
+    return { title: `星心汇 · ${a.title}`, query: `id=${a.id}` };
   }
 });

@@ -1,4 +1,4 @@
-// 星火公益 · Charity World 网站端主入口
+// 星心汇 · Charity World 网站端主入口
 // 技术栈：Three.js 0.160 + 原生 ES Modules + importmap
 
 import * as THREE from 'three';
@@ -544,5 +544,5 @@ window.addEventListener('load', async () => {
   // 导航
   setupNav();
 
-  toast('欢迎来到星火公益 · Charity World', 'good');
+  toast('欢迎来到星心汇 · Charity World', 'good');
 });
