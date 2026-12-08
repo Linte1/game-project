@@ -1,38 +1,41 @@
 // 星火公益小程序 全局入口
+// 兼容测试号（无云开发）和正式号（有云开发）两种环境
+
 App({
   onLaunch() {
-    // 初始化云开发（上线时替换为真实 envId）
-    if (!wx.cloud) {
-      console.error('请使用 2.2.3 或以上的基础库以使用云能力');
-    } else {
+    // 云开发能力检测（测试号没有，会自动跳过）
+    this.cloudAvailable = !!wx.cloud;
+
+    if (this.cloudAvailable) {
       wx.cloud.init({
-        // env: 'charity-xxxx', // TODO: 替换为你的云开发环境 ID
+        env: cloud.DYNAMIC_CURRENT_ENV, // 正式号会自动读取当前环境
         traceUser: true,
       });
+
+      // 正式号：调用 login 云函数获取 openid
+      wx.cloud.callFunction({
+        name: 'login',
+        success: res => {
+          this.globalData.openid = res.result.openid;
+          console.log('[App] 云开发 openid:', res.result.openid);
+        },
+        fail: err => {
+          console.warn('[App] 云登录失败（可能还没部署云函数）:', err.errMsg || err);
+          this.globalData.openid = 'dev_mode_' + Math.random().toString(36).slice(2, 10);
+        }
+      });
+    } else {
+      // 测试号：用本地模拟 openid
+      console.log('[App] 测试号模式，跳过云开发');
+      this.globalData.openid = 'dev_mode_' + Math.random().toString(36).slice(2, 10);
     }
-
-    // 登录获取 openid
-    this.login();
-  },
-
-  login() {
-    wx.cloud.callFunction({
-      name: 'login',
-      data: {},
-      success: res => {
-        this.globalData.openid = res.result.openid;
-        console.log('[App] openid:', res.result.openid);
-      },
-      fail: err => {
-        console.error('[App] 登录失败:', err);
-      }
-    });
   },
 
   globalData: {
     openid: null,
     userInfo: null,
-    // Mock 活动数据 —— 上线后注释掉，改用云函数获取
+    cloudAvailable: false,
+    // Mock 活动数据 —— 测试号用这个；正式号上线后会被云函数替换
     mockActivities: [
       {
         id: 'act_001',
