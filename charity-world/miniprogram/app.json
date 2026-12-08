@@ -19,15 +19,11 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "公益活动",
-        "iconPath": "assets/tab_home.png",
-        "selectedIconPath": "assets/tab_home_on.png"
+        "text": "公益活动"
       },
       {
         "pagePath": "pages/mine/mine",
-        "text": "我的",
-        "iconPath": "assets/tab_mine.png",
-        "selectedIconPath": "assets/tab_mine_on.png"
+        "text": "我的"
       }
     ]
   },
