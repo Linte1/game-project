@@ -1,0 +1,118 @@
+<view class="page">
+  <!-- 用户卡片 -->
+  <view class="user-card glass" wx:if="{{!loading}}">
+    <view class="user-bg"></view>
+    <view class="user-info" wx:if="{{userInfo}}">
+      <image class="avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+      <view class="user-detail">
+        <view class="user-name">{{userInfo.nickName}}</view>
+        <view class="user-sub text-dim">志愿者 · 欢迎继续传递善意</view>
+      </view>
+    </view>
+    <view class="user-info" wx:else>
+      <view class="avatar placeholder">
+        <text>👤</text>
+      </view>
+      <view class="user-detail">
+        <view class="user-name">点击登录</view>
+        <view class="user-sub text-dim">登录后查看你的公益记录</view>
+      </view>
+      <button class="login-btn" bindtap="handleLogin">登录</button>
+    </view>
+    <view class="openid-mute text-mute">ID: {{openid}}</view>
+  </view>
+
+  <!-- 贡献统计 -->
+  <view class="stats-card glass" wx:if="{{stats.totalActivities > 0 || !loading}}">
+    <view class="stats-head">
+      <view class="stats-title">我的公益贡献</view>
+      <view class="stats-sub text-dim">每一次行动，都是世界变好的一小步</view>
+    </view>
+    <view class="stats-grid">
+      <view class="stat-box">
+        <view class="stat-num text-accent">{{stats.totalActivities}}</view>
+        <view class="stat-label">报名活动</view>
+      </view>
+      <view class="stat-box">
+        <view class="stat-num text-accent">{{stats.completedActivities}}</view>
+        <view class="stat-label">已完成</view>
+      </view>
+      <view class="stat-box">
+        <view class="stat-num text-accent">{{stats.volunteerHours}}</view>
+        <view class="stat-label">服务小时</view>
+      </view>
+      <view class="stat-box">
+        <view class="stat-num text-accent">¥{{stats.contribution}}</view>
+        <view class="stat-label">贡献估算</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 报名记录 -->
+  <view class="section" wx:if="{{!loading}}">
+    <view class="section-head">
+      <view class="section-title">我的报名</view>
+      <view class="section-count text-dim">{{registrations.length}} 条记录</view>
+    </view>
+
+    <block wx:if="{{registrations.length > 0}}">
+      <view
+        wx:for="{{registrations}}"
+        wx:key="id"
+        class="reg-card glass"
+      >
+        <view class="reg-top">
+          <view class="reg-status status-{{item.status}}">
+            {{item.status === 'registered' ? '已报名' : item.status === 'checked_in' ? '已签到' : item.status === 'completed' ? '已完成' : '已取消'}}
+          </view>
+          <view class="reg-title" data-id="{{item.activityId}}" bindtap="goActivity">{{item.activityTitle}}</view>
+        </view>
+        <view class="reg-meta">
+          <view>📅 {{item.date}} · {{item.time}}</view>
+          <view>📍 {{item.location}}</view>
+        </view>
+        <view class="reg-actions" wx:if="{{item.status === 'registered'}}">
+          <button class="action-btn ghost" data-id="{{item.id}}" bindtap="cancelReg">取消报名</button>
+          <button class="action-btn primary" data-id="{{item.id}}" bindtap="checkIn">现场签到</button>
+        </view>
+      </view>
+    </block>
+
+    <view class="empty glass" wx:else>
+      <view class="empty-emoji">🌱</view>
+      <view class="empty-text">还没有报名记录</view>
+      <view class="empty-tip text-mute">去首页发现公益活动吧</view>
+    </view>
+  </view>
+
+  <!-- 更多操作 -->
+  <view class="menu-card glass">
+    <view class="menu-item" bindtap="goWebsite">
+      <view class="menu-icon">🌐</view>
+      <view class="menu-label">星火公益官网</view>
+      <view class="menu-arrow">›</view>
+    </view>
+    <view class="menu-item" bindtap="contactOrg">
+      <view class="menu-icon">📞</view>
+      <view class="menu-label">联系主办方</view>
+      <view class="menu-arrow">›</view>
+    </view>
+    <view class="menu-item" bindtap="openSettings">
+      <view class="menu-icon">⚙️</view>
+      <view class="menu-label">设置</view>
+      <view class="menu-arrow">›</view>
+    </view>
+  </view>
+
+  <!-- 公益资质说明 -->
+  <view class="foot-meta">
+    <view class="text-mute">星火公益 · Charity World</view>
+    <view class="text-mute">公益资质编号: 待申请</view>
+    <view class="text-mute">© 2026 让善意可及</view>
+  </view>
+</view>
+
+<view class="loading" wx:if="{{loading}}">
+  <view class="loader"></view>
+  <view class="text-dim">加载中...</view>
+</view>

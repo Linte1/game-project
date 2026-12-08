@@ -1,0 +1,82 @@
+<view class="page">
+  <!-- Banner -->
+  <view class="banner glass">
+    <view class="banner-bg"></view>
+    <view class="banner-content">
+      <view class="banner-title">此刻，有人正需要你</view>
+      <view class="banner-sub">
+        <block wx:if="{{location}}">📍 已获取位置，正在为你推荐附近活动</block>
+        <block wx:else>点击下方按钮开启定位</block>
+      </view>
+      <view class="banner-stats">
+        <view class="bs-item">
+          <view class="bs-num text-accent">{{bannerStats.volunteers}}</view>
+          <view class="bs-label">志愿者</view>
+        </view>
+        <view class="bs-divider"></view>
+        <view class="bs-item">
+          <view class="bs-num text-accent">{{bannerStats.hours}}</view>
+          <view class="bs-label">服务时长</view>
+        </view>
+        <view class="bs-divider"></view>
+        <view class="bs-item">
+          <view class="bs-num text-accent">{{bannerStats.projects}}</view>
+          <view class="bs-label">公益项目</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 筛选 -->
+  <scroll-view scroll-x class="filter-bar">
+    <view
+      wx:for="{{filters}}"
+      wx:key="key"
+      class="filter-chip {{activeFilter === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="switchFilter"
+    >{{item.label}}</view>
+  </scroll-view>
+
+  <!-- 活动列表 -->
+  <block wx:if="{{!loading}}">
+    <view class="activity-list" wx:if="{{filtered.length > 0}}">
+      <view
+        wx:for="{{filtered}}"
+        wx:key="id"
+        class="act-card glass"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="act-status {{item.statusTag}}">{{item.statusText}}</view>
+        <view class="act-category">{{item.category}}</view>
+        <view class="act-title">{{item.title}}</view>
+        <view class="act-meta">
+          <view class="meta-row">📍 {{item.location}}</view>
+          <view class="meta-row">📅 {{item.date}} · {{item.time}}</view>
+        </view>
+        <view class="act-bottom">
+          <view class="act-quota">
+            <text class="text-accent">{{item.enrolled}}</text> / {{item.maxQuota}} 人
+            <text wx:if="{{item.left > 0 && item.left <= 5}}" class="text-accent"> · 剩 {{item.left}}</text>
+            <text wx:elif="{{item.left <= 0}}" class="text-dim"> · 已满</text>
+          </view>
+          <view class="act-btn {{item.left <= 0 ? 'disabled' : ''}}">
+            {{item.left <= 0 ? '名额已满' : '查看详情 →'}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty" wx:else>
+      <view class="empty-icon">🌱</view>
+      <view>当前筛选下暂无活动</view>
+      <view class="text-mute" style="font-size:24rpx;margin-top:12rpx;">下拉刷新查看最新活动</view>
+    </view>
+  </block>
+
+  <view class="loading" wx:else>
+    <view class="loader"></view>
+    <view class="text-dim">正在加载公益活动...</view>
+  </view>
+</view>

@@ -1,0 +1,9 @@
+{
+  "name": "register_activity",
+  "version": "1.0.0",
+  "description": "公益活动报名 - 名额校验 + 防重复",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

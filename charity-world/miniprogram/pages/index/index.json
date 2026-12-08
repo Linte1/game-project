@@ -1,0 +1,6 @@
+{
+  "usingComponents": {},
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#0a0e1a",
+  "navigationBarTitleText": "公益活动"
+}

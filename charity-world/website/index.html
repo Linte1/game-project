@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<title>星火公益 · Charity World</title>
+<meta name="description" content="连接志愿者与公益活动 —— 一个公益项目的探索与报名平台" />
+<link rel="stylesheet" href="./style.css?v=1" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- 启动遮罩 -->
+<div id="boot">
+  <div class="boot-logo">
+    <svg viewBox="0 0 64 64" width="64" height="64">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.4" />
+          <stop offset="100%" stop-color="#fff" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#glow)" />
+      <circle cx="32" cy="32" r="10" fill="#ffd166" />
+      <path d="M32 4 L32 18 M32 46 L32 60 M4 32 L18 32 M46 32 L60 32" stroke="#ffd166" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </div>
+  <div class="boot-title">星火公益</div>
+  <div class="boot-sub">CHARITY WORLD</div>
+  <div class="boot-bar"><i></i></div>
+</div>
+
+<!-- 3D 画布 -->
+<canvas id="globe"></canvas>
+<div id="vignette"></div>
+
+<!-- 顶部导航 -->
+<header id="topbar" class="glass">
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <div>
+      <div class="brand-name">星火公益</div>
+      <div class="brand-tag">CHARITY WORLD</div>
+    </div>
+  </div>
+  <nav class="nav-links">
+    <a href="#globe-section" class="nav-link active" data-target="globe-section">公益地球</a>
+    <a href="#activities-section" class="nav-link" data-target="activities-section">近期活动</a>
+    <a href="#about-section" class="nav-link" data-target="about-section">关于我们</a>
+  </nav>
+  <div class="nav-stats">
+    <div class="stat-item">
+      <span class="stat-num" id="stat-volunteers">0</span>
+      <span class="stat-label">志愿者</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num" id="stat-hours">0</span>
+      <span class="stat-label">服务时长</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num" id="stat-projects">0</span>
+      <span class="stat-label">公益项目</span>
+    </div>
+  </div>
+</header>
+
+<!-- 左侧通知 -->
+<div id="toasts"></div>
+
+<!-- ===================== 公益地球区 ===================== -->
+<section id="globe-section">
+  <div class="globe-overlay">
+    <div class="globe-card glass">
+      <div class="gc-title">
+        <span class="gc-badge">LIVE</span>
+        <h2>此刻，有人正需要你</h2>
+      </div>
+      <p class="gc-desc">
+        旋转地球看看全国各地正在进行的公益活动。每一个光点代表一次志愿者的脚步，
+        点击任意亮点查看详情，扫码进入小程序即可报名。
+      </p>
+      <div class="gc-legend">
+        <div class="legend-item"><span class="dot dot-warm"></span>本周进行中</div>
+        <div class="legend-item"><span class="dot dot-cool"></span>筹备中</div>
+        <div class="legend-item"><span class="dot dot-past"></span>已完成</div>
+      </div>
+    </div>
+
+    <div id="globe-tooltip" class="hidden glass">
+      <div class="gt-name" id="gt-name"></div>
+      <div class="gt-meta" id="gt-meta"></div>
+      <div class="gt-quota" id="gt-quota"></div>
+      <button class="btn ghost" id="gt-detail">查看详情 →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 活动日历区 ===================== -->
+<section id="activities-section">
+  <div class="section-head">
+    <div>
+      <span class="section-tag">活动日历</span>
+      <h2>近期公益活动</h2>
+    </div>
+    <div class="filter-tabs">
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="weekend">本周末</button>
+      <button class="filter-btn" data-filter="urgent">紧急招募</button>
+    </div>
+  </div>
+
+  <div id="activities-grid" class="activities-grid">
+    <!-- 活动卡片由 JS 动态生成 -->
+  </div>
+</section>
+
+<!-- ===================== 小程序入口弹窗 ===================== -->
+<div id="qr-modal" class="hidden">
+  <div class="modal-mask"></div>
+  <div class="modal-card glass">
+    <button class="modal-close" id="qr-close">✕</button>
+    <div class="qr-content">
+      <div class="qr-left">
+        <div class="qr-title">扫码加入「<span id="qr-act-name"></span>」</div>
+        <div class="qr-desc">使用微信扫描二维码，即可进入小程序一键报名。报名后将推送活动提醒与签到通知。</div>
+        <div class="qr-meta" id="qr-meta"></div>
+      </div>
+      <div class="qr-right">
+        <canvas id="qr-canvas" width="220" height="220"></canvas>
+        <div class="qr-tip">微信扫一扫 · 立即报名</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 关于区 ===================== -->
+<section id="about-section">
+  <div class="section-head">
+    <div>
+      <span class="section-tag">关于我们</span>
+      <h2>微小但坚定的善意</h2>
+    </div>
+  </div>
+  <div class="about-grid">
+    <div class="about-card">
+      <div class="ac-icon">🎯</div>
+      <h3>精准匹配</h3>
+      <p>基于地理位置与个人偏好，为每一位志愿者推荐最合适的公益机会。</p>
+    </div>
+    <div class="about-card">
+      <div class="ac-icon">🤝</div>
+      <h3>实时沟通</h3>
+      <p>活动组织者与志愿者实时消息通道，签到、提醒、反馈一站式解决。</p>
+    </div>
+    <div class="about-card">
+      <div class="ac-icon">📊</div>
+      <h3>透明公益</h3>
+      <p>每一笔捐赠、每一小时服务，全部公开可查，让善意看得见。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 页脚 -->
+<footer id="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="brand-dot"></div>
+      <span>星火公益 Charity World</span>
+    </div>
+    <div class="footer-links">
+      <a href="#">公益资质</a>
+      <a href="#">隐私政策</a>
+      <a href="#">联系我们</a>
+    </div>
+    <div class="footer-copy">© 2026 星火公益 · 让善意可及</div>
+  </div>
+</footer>
+
+<script type="module" src="./src/main.js?v=1"></script>
+</body>
+</html>

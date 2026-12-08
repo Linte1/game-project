@@ -1,0 +1,82 @@
+<view class="page" wx:if="{{activity && !loading}}">
+  <!-- 活动主卡片 -->
+  <view class="detail-card glass">
+    <view class="detail-header">
+      <view class="status-badge {{activity.statusTag}}">{{activity.statusText}}</view>
+      <view class="cat-tag">{{activity.category}}</view>
+    </view>
+    <view class="detail-title">{{activity.title}}</view>
+    <view class="detail-desc">{{activity.desc}}</view>
+  </view>
+
+  <!-- 关键信息 -->
+  <view class="info-card glass">
+    <view class="info-row" bindtap="openLocation">
+      <view class="info-icon">📍</view>
+      <view class="info-content">
+        <view class="info-label">活动地点</view>
+        <view class="info-value">{{activity.location}}</view>
+      </view>
+      <view class="info-arrow">›</view>
+    </view>
+    <view class="info-row">
+      <view class="info-icon">📅</view>
+      <view class="info-content">
+        <view class="info-label">活动时间</view>
+        <view class="info-value">{{activity.date}} · {{activity.time}}</view>
+      </view>
+    </view>
+    <view class="info-row">
+      <view class="info-icon">👥</view>
+      <view class="info-content">
+        <view class="info-label">招募人数</view>
+        <view class="info-value">
+          已报名 <text class="text-accent">{{activity.enrolled}}</text> / {{activity.maxQuota}} 人
+          <text wx:if="{{quotaLeft > 0}}" class="text-accent">（剩 {{quotaLeft}}）</text>
+          <text wx:else class="text-dim">（已满）</text>
+        </view>
+      </view>
+    </view>
+    <view class="info-row">
+      <view class="info-icon">🏢</view>
+      <view class="info-content">
+        <view class="info-label">主办单位</view>
+        <view class="info-value">{{activity.organizer}}</view>
+      </view>
+    </view>
+    <view class="info-row" bindtap="makeCall">
+      <view class="info-icon">📞</view>
+      <view class="info-content">
+        <view class="info-label">联系电话</view>
+        <view class="info-value text-accent">点击拨打</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 须知 -->
+  <view class="notice-card glass">
+    <view class="notice-title">⚠️ 参与须知</view>
+    <view class="notice-item">• 请准时到场，活动开始前 15 分钟签到</view>
+    <view class="notice-item">• 穿着舒适的运动服装与鞋子</view>
+    <view class="notice-item">• 活动过程中请注意安全，服从现场安排</view>
+    <view class="notice-item">• 如需取消报名请提前 24 小时，避免浪费名额</view>
+  </view>
+
+  <!-- 底部报名按钮 -->
+  <view class="bottom-bar">
+    <button wx:if="{{!enrolled && quotaLeft > 0}}" class="btn-primary" bindtap="handleEnroll">
+      立即报名 · 剩 {{quotaLeft}} 名额
+    </button>
+    <button wx:elif="{{enrolled}}" class="btn-ghost" bindtap="handleEnroll">
+      ✓ 已报名 · 查看详情
+    </button>
+    <button wx:else class="btn-ghost disabled" disabled>
+      名额已满
+    </button>
+  </view>
+</view>
+
+<view class="loading" wx:if="{{loading}}">
+  <view class="loader"></view>
+  <view class="text-dim">加载中...</view>
+</view>

@@ -1,0 +1,9 @@
+{
+  "name": "http_activities",
+  "version": "1.0.0",
+  "description": "获取公益活动列表 - HTTP 接口",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

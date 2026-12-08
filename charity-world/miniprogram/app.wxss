@@ -1,0 +1,78 @@
+/* 星火公益小程序 全局样式 */
+page {
+  background: linear-gradient(180deg, #0a0e1a 0%, #121828 100%);
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* 玻璃卡片 */
+.glass {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  border-radius: 28rpx;
+}
+
+/* 主按钮 */
+.btn-primary {
+  background: linear-gradient(135deg, #ffd166, #ff9f1c);
+  color: #1a2236;
+  font-weight: 600;
+  border-radius: 48rpx;
+  padding: 20rpx 48rpx;
+  font-size: 30rpx;
+  box-shadow: 0 8rpx 32rpx rgba(255, 209, 102, 0.3);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 48rpx;
+  padding: 20rpx 48rpx;
+  font-size: 30rpx;
+}
+
+/* 标签 */
+.tag {
+  display: inline-block;
+  padding: 6rpx 18rpx;
+  border-radius: 20rpx;
+  font-size: 22rpx;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.tag-warm { background: rgba(255, 159, 28, 0.2); color: #ff9f1c; }
+.tag-urgent { background: rgba(239, 71, 111, 0.2); color: #ef476f; }
+.tag-cool { background: rgba(127, 140, 255, 0.2); color: #7f8cff; }
+.tag-accent { background: rgba(255, 209, 102, 0.2); color: #ffd166; }
+
+/* 通用间距 */
+.page { padding: 32rpx; box-sizing: border-box; }
+.flex { display: flex; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-center { display: flex; justify-content: center; align-items: center; }
+.flex-col { display: flex; flex-direction: column; }
+.flex-1 { flex: 1; }
+
+.text-accent { color: #ffd166; }
+.text-dim { color: rgba(255, 255, 255, 0.55); }
+.text-mute { color: rgba(255, 255, 255, 0.35); }
+
+/* 分割线 */
+.divider {
+  height: 1rpx;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 24rpx 0;
+}
+
+/* 空状态 */
+.empty {
+  text-align: center;
+  padding: 120rpx 0;
+  color: rgba(255, 255, 255, 0.35);
+}
