@@ -8,7 +8,7 @@ App({
 
     if (this.cloudAvailable) {
       wx.cloud.init({
-        env: cloud.DYNAMIC_CURRENT_ENV, // 正式号会自动读取当前环境
+        env: 'charity-d7ge1ju7haad8a86e',
         traceUser: true,
       });
 
