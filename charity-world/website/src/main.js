@@ -780,6 +780,26 @@ function renderActivities(activities) {
 let qrRequestSerial = 0;
 let currentQrActivity = null;
 
+// 微信接口不可用时的静态小程序码（扫码进入小程序首页）
+const STATIC_QR_URL = './assets/miniapp-code-static.png?v=1';
+
+async function tryStaticQRCode(image, status) {
+  const available = await new Promise((resolve) => {
+    const probe = new Image();
+    probe.onload = () => resolve(true);
+    probe.onerror = () => resolve(false);
+    probe.src = STATIC_QR_URL;
+  });
+  if (!available) return false;
+
+  image.src = STATIC_QR_URL;
+  image.hidden = false;
+  status.hidden = true;
+  const tip = document.querySelector('.qr-tip');
+  if (tip) tip.textContent = '微信扫码进入小程序 · 在活动列表中选择该活动';
+  return true;
+}
+
 async function openQRModal(activity) {
   const requestSerial = ++qrRequestSerial;
   currentQrActivity = activity;
@@ -803,6 +823,8 @@ async function openQRModal(activity) {
   status.classList.remove('error');
   status.textContent = '官方小程序码加载中…';
   retry.hidden = true;
+  const tip = document.querySelector('.qr-tip');
+  if (tip) tip.textContent = '微信扫一扫 · 查看活动详情';
   document.body.style.overflow = 'hidden';
 
   try {
@@ -814,6 +836,8 @@ async function openQRModal(activity) {
   } catch (error) {
     if (requestSerial !== qrRequestSerial || currentQrActivity !== activity) return;
     console.error('官方小程序码加载失败：', error);
+    const usingStatic = await tryStaticQRCode(image, status);
+    if (usingStatic) return;
     image.hidden = true;
     image.removeAttribute('src');
     status.hidden = false;
