@@ -75,12 +75,53 @@ function getRemainingQuota(activity) {
 }
 
 /* ============== Three.js 地球 ============== */
+const EARTH_DAY_URL = './assets/earth-day.jpg';
+const EARTH_NIGHT_URL = './assets/earth-night.jpg';
+
+/** 贴图加载失败时的备用海洋贴图 */
+function createFallbackTexture(colors) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  colors.forEach(([stop, color]) => g.addColorStop(stop, color));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+  // 细微纹理，避免纯色平板感
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 512;
+    const r = 4 + Math.random() * 30;
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(255,255,255,${0.01 + Math.random() * 0.035})`;
+    ctx.ellipse(x, y, r * 2.2, r * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** 生成圆形柔光贴图，用于活动光点与背景辉光 */
+function createGlowTexture(innerColor = 'rgba(255,255,255,1)', midColor = 'rgba(255,209,102,0.55)') {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, innerColor);
+  g.addColorStop(0.35, midColor);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 function createGlobe() {
   const canvas = document.getElementById('globe');
   const isTouch = ('ontouchstart' in window);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.75 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setClearColor(0x000000, 0);
 
@@ -90,60 +131,225 @@ function createGlobe() {
 
   // ========== 地球 ==========
   const globeGroup = new THREE.Group();
+  // 初始把亚欧大陆转向镜头
+  globeGroup.rotation.y = THREE.MathUtils.degToRad(165);
   scene.add(globeGroup);
 
-  // 地球主体 —— 使用渐变球体模拟
-  const geo = new THREE.SphereGeometry(2.5, 64, 64);
+  const sunDirection = new THREE.Vector3(-0.55, 0.42, 0.85).normalize();
+
+  // 地球主体 —— 日照贴图 + 夜间灯光
+  const dayMap = createFallbackTexture([
+    [0, '#081120'],
+    [0.35, '#0f2743'],
+    [0.5, '#143456'],
+    [0.65, '#0f2743'],
+    [1, '#081120']
+  ]);
+  const nightMap = createFallbackTexture([
+    [0, '#000000'],
+    [1, '#000000']
+  ]);
+
+  const geo = new THREE.SphereGeometry(2.5, 128, 128);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      time: { value: 0 },
-      color1: { value: new THREE.Color('#1a2a4a') },
-      color2: { value: new THREE.Color('#0d1526') },
-      glowColor: { value: new THREE.Color('#ffd166') }
+      dayMap: { value: dayMap },
+      nightMap: { value: nightMap },
+      sunDirection: { value: sunDirection },
+      rimColor: { value: new THREE.Color('#7fc8ff') }
     },
     vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vPosition;
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
       void main() {
-        vNormal = normalize(normalMatrix * normal);
-        vPosition = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vUv = uv;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
       }
     `,
     fragmentShader: `
-      uniform float time;
-      uniform vec3 color1;
-      uniform vec3 color2;
-      uniform vec3 glowColor;
-      varying vec3 vNormal;
-      varying vec3 vPosition;
+      uniform sampler2D dayMap;
+      uniform sampler2D nightMap;
+      uniform vec3 sunDirection;
+      uniform vec3 rimColor;
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
       void main() {
-        vec3 viewDir = normalize(-vPosition);
-        float fresnel = 1.0 - max(dot(viewDir, vNormal), 0.0);
-        fresnel = pow(fresnel, 2.5);
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(sunDirection);
 
-        // 基础颜色 + 昼夜
-        float dayFactor = dot(vNormal, normalize(vec3(0.5, 0.3, 0.5)));
-        dayFactor = smoothstep(-0.3, 0.6, dayFactor);
-        vec3 baseColor = mix(color2, color1, dayFactor);
+        // 晨昏线过渡
+        float sun = dot(N, L);
+        float dayAmt = smoothstep(-0.18, 0.32, sun);
 
-        // 边缘发光
-        vec3 finalColor = baseColor + glowColor * fresnel * 0.4;
+        vec3 dayColor = texture2D(dayMap, vUv).rgb;
+        vec3 nightColor = texture2D(nightMap, vUv).rgb;
 
-        gl_FragColor = vec4(finalColor, 1.0);
+        // 适度提升陆地对比，同时保留海洋细节
+        dayColor = clamp(dayColor * 1.1 + 0.015, 0.0, 1.0);
+
+        // 白昼侧：轻微暖化并提亮
+        vec3 lit = dayColor * (0.98 + 0.16 * dayAmt);
+        lit *= mix(vec3(1.0), vec3(1.06, 1.0, 0.93), dayAmt);
+
+        // 夜晚侧：城市灯光，暖金色
+        vec3 night = nightColor * vec3(1.0, 0.78, 0.48) * 1.15;
+
+        vec3 color = lit * dayAmt + night * (1.0 - dayAmt);
+
+        // 海面高光
+        vec3 H = normalize(V + L);
+        float spec = pow(max(dot(N, H), 0.0), 64.0);
+        color += vec3(0.5, 0.72, 1.0) * spec * 0.28 * dayAmt;
+
+        // 边缘大气散射
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        color += mix(vec3(0.35, 0.62, 1.0), rimColor, 0.6) * fres * 0.5;
+
+        gl_FragColor = vec4(color, 1.0);
       }
     `
   });
   const globe = new THREE.Mesh(geo, mat);
   globeGroup.add(globe);
 
-  // 大气层光晕
-  const haloGeo = new THREE.SphereGeometry(2.75, 64, 64);
-  const haloMat = new THREE.ShaderMaterial({
+  // 异步加载真实贴图，失败则保留备用贴图
+  const textureLoader = new THREE.TextureLoader();
+  textureLoader.setCrossOrigin('anonymous');
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  textureLoader.load(EARTH_DAY_URL, (tex) => {
+    tex.anisotropy = maxAniso;
+    mat.uniforms.dayMap.value = tex;
+  }, undefined, () => { /* 静默降级 */ });
+  textureLoader.load(EARTH_NIGHT_URL, (tex) => {
+    tex.anisotropy = maxAniso;
+    mat.uniforms.nightMap.value = tex;
+  }, undefined, () => { /* 静默降级 */ });
+
+  // 云层 —— 程序化噪声
+  const cloudGeo = new THREE.SphereGeometry(2.512, 96, 96);
+  const cloudMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      time: { value: 0 },
+      sunDirection: { value: sunDirection }
+    },
+    vertexShader: `
+      varying vec3 vObjPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vObjPos = position;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float time;
+      uniform vec3 sunDirection;
+      varying vec3 vObjPos;
+      varying vec3 vWorldNormal;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      float noise(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float n000 = hash(i + vec3(0.0, 0.0, 0.0));
+        float n100 = hash(i + vec3(1.0, 0.0, 0.0));
+        float n010 = hash(i + vec3(0.0, 1.0, 0.0));
+        float n110 = hash(i + vec3(1.0, 1.0, 0.0));
+        float n001 = hash(i + vec3(0.0, 0.0, 1.0));
+        float n101 = hash(i + vec3(1.0, 0.0, 1.0));
+        float n011 = hash(i + vec3(0.0, 1.0, 1.0));
+        float n111 = hash(i + vec3(1.0, 1.0, 1.0));
+        return mix(
+          mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+          mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+          f.z
+        );
+      }
+
+      float fbm(vec3 p) {
+        float v = 0.0;
+        float a = 0.55;
+        for (int i = 0; i < 5; i++) {
+          v += a * noise(p);
+          p *= 2.02;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 p = normalize(vObjPos) * 3.4 + vec3(time * 0.018, 0.0, time * 0.012);
+        float n = fbm(p);
+        float cloud = smoothstep(0.55, 0.8, n);
+
+        float sun = dot(normalize(vWorldNormal), normalize(sunDirection));
+        float lightAmt = smoothstep(-0.25, 0.45, sun);
+
+        gl_FragColor = vec4(vec3(1.0) * (0.35 + 0.65 * lightAmt), cloud * (0.08 + 0.20 * lightAmt));
+      }
+    `
+  });
+  const clouds = new THREE.Mesh(cloudGeo, cloudMat);
+  globeGroup.add(clouds);
+
+  // 经纬网格 —— 增加细节与科技感
+  const gridPositions = [];
+  const gridRadius = 2.508;
+  const latStep = 15;
+  const lngStep = 15;
+  for (let lat = -75; lat <= 75; lat += latStep) {
+    const pts = [];
+    for (let lng = -180; lng <= 180; lng += 3) {
+      pts.push(latLngToVec3(lat, lng, gridRadius));
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      gridPositions.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+    }
+  }
+  for (let lng = -180; lng < 180; lng += lngStep) {
+    const pts = [];
+    for (let lat = -90; lat <= 90; lat += 3) {
+      pts.push(latLngToVec3(lat, lng, gridRadius));
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      gridPositions.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+    }
+  }
+  const gridGeo = new THREE.BufferGeometry();
+  gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPositions, 3));
+  const gridMat = new THREE.LineBasicMaterial({
+    color: 0x9fc6ff, transparent: true, opacity: 0.055, depthWrite: false
+  });
+  const gridLines = new THREE.LineSegments(gridGeo, gridMat);
+  globeGroup.add(gridLines);
+
+  // 双层大气辉光
+  const atmosphereGeo = new THREE.SphereGeometry(2.62, 96, 96);
+  const atmosphereMat = new THREE.ShaderMaterial({
     transparent: true,
     side: THREE.BackSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { glowColor: { value: new THREE.Color('#ffd166') } },
+    depthWrite: false,
+    uniforms: {
+      glowColor: { value: new THREE.Color('#5fa8ff') },
+      strength: { value: 1.15 }
+    },
     vertexShader: `
       varying vec3 vNormal;
       void main() {
@@ -152,28 +358,143 @@ function createGlobe() {
       }
     `,
     fragmentShader: `
-      varying vec3 vNormal;
       uniform vec3 glowColor;
+      uniform float strength;
+      varying vec3 vNormal;
       void main() {
-        float intensity = pow(0.6 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.0);
-        gl_FragColor = vec4(glowColor, 1.0) * intensity;
+        float intensity = pow(0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 4.5);
+        gl_FragColor = vec4(glowColor, 1.0) * intensity * strength;
       }
     `
   });
-  const halo = new THREE.Mesh(haloGeo, haloMat);
-  globeGroup.add(halo);
+  globeGroup.add(new THREE.Mesh(atmosphereGeo, atmosphereMat));
 
-  // 星尘粒子
-  const starsGeo = new THREE.BufferGeometry();
-  const starCount = 400;
+  const outerHaloGeo = new THREE.SphereGeometry(3.1, 96, 96);
+  const outerHaloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.BackSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    uniforms: {
+      glowColor: { value: new THREE.Color('#ffd166') },
+      strength: { value: 0.42 }
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 glowColor;
+      uniform float strength;
+      varying vec3 vNormal;
+      void main() {
+        float intensity = pow(0.66 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 6.0);
+        gl_FragColor = vec4(glowColor, 1.0) * intensity * strength;
+      }
+    `
+  });
+  globeGroup.add(new THREE.Mesh(outerHaloGeo, outerHaloMat));
+
+  // 地球身后的柔光光斑
+  const backGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: createGlowTexture('rgba(255,255,255,0.85)', 'rgba(255,209,102,0.32)'),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.55
+  }));
+  backGlow.scale.set(9.5, 9.5, 1);
+  backGlow.position.set(0, 0, -0.6);
+  scene.add(backGlow);
+
+  // 装饰轨道圈
+  const orbitRings = [];
+  const ringSpecs = [
+    { radius: 3.25, color: 0xffd166, opacity: 0.16, tiltX: 1.15, tiltZ: 0.28, speed: 0.05 },
+    { radius: 3.6, color: 0x7f8cff, opacity: 0.10, tiltX: 1.42, tiltZ: -0.5, speed: -0.032 }
+  ];
+  ringSpecs.forEach(spec => {
+    const pts = [];
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * spec.radius, Math.sin(a) * spec.radius, 0));
+    }
+    const ringGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    const ringMat = new THREE.LineBasicMaterial({
+      color: spec.color, transparent: true, opacity: spec.opacity, depthWrite: false
+    });
+    const ring = new THREE.Line(ringGeo, ringMat);
+    ring.rotation.x = spec.tiltX;
+    ring.rotation.z = spec.tiltZ;
+    ring.userData.speed = spec.speed;
+    scene.add(ring);
+    orbitRings.push(ring);
+  });
+
+  // 星空 —— 带闪烁的多层星点
+  const starCount = isTouch ? 800 : 1600;
   const starPos = new Float32Array(starCount * 3);
+  const starSize = new Float32Array(starCount);
+  const starPhase = new Float32Array(starCount);
+  const starColor = new Float32Array(starCount * 3);
+  const palette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#cfe3ff'),
+    new THREE.Color('#ffe9c2'),
+    new THREE.Color('#a9c4ff')
+  ];
   for (let i = 0; i < starCount; i++) {
-    starPos[i*3] = (Math.random() - 0.5) * 40;
-    starPos[i*3+1] = (Math.random() - 0.5) * 40;
-    starPos[i*3+2] = (Math.random() - 0.5) * 40;
+    const r = 14 + Math.random() * 14;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = r * Math.cos(phi);
+    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta) - 4;
+    starSize[i] = 0.8 + Math.random() * 2.4;
+    starPhase[i] = Math.random() * Math.PI * 2;
+    const color = palette[Math.floor(Math.random() * palette.length)];
+    starColor[i * 3] = color.r;
+    starColor[i * 3 + 1] = color.g;
+    starColor[i * 3 + 2] = color.b;
   }
+  const starsGeo = new THREE.BufferGeometry();
   starsGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.03, transparent: true, opacity: 0.7 });
+  starsGeo.setAttribute('size', new THREE.BufferAttribute(starSize, 1));
+  starsGeo.setAttribute('phase', new THREE.BufferAttribute(starPhase, 1));
+  starsGeo.setAttribute('starColor', new THREE.BufferAttribute(starColor, 3));
+  const starsMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      attribute float size;
+      attribute float phase;
+      attribute vec3 starColor;
+      uniform float time;
+      varying float vAlpha;
+      varying vec3 vColor;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * (180.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+        vAlpha = 0.45 + 0.55 * abs(sin(time * 0.6 + phase));
+        vColor = starColor;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      varying vec3 vColor;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        float alpha = smoothstep(0.5, 0.05, d) * vAlpha;
+        gl_FragColor = vec4(vColor, alpha);
+      }
+    `
+  });
   const stars = new THREE.Points(starsGeo, starsMat);
   scene.add(stars);
 
@@ -198,15 +519,33 @@ function createGlobe() {
 
     const group = new THREE.Group();
 
+    // 柔光贴片（叠加发光）
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(255,255,255,1)', `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},0.6)`),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9
+    }));
+    glow.scale.set(0.5, 0.5, 1);
+    group.add(glow);
+
     // 主光点
-    const dotGeo = new THREE.SphereGeometry(0.045, 16, 16);
-    const dotMat = new THREE.MeshBasicMaterial({ color: color });
-    const dot = new THREE.Mesh(dotGeo, dotMat);
+    const dotGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: color }));
     group.add(dot);
 
-    // 外光晕
-    const ringGeo = new THREE.RingGeometry(0.055, 0.085, 24);
-    const ringMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: urgent ? 0.9 : 0.6, side: THREE.DoubleSide });
+    // 高光核心
+    const coreGeo = new THREE.SphereGeometry(0.018, 12, 12);
+    const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    group.add(core);
+
+    // 脉冲光环
+    const ringGeo = new THREE.RingGeometry(0.055, 0.075, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: color, transparent: true, opacity: urgent ? 0.9 : 0.6,
+      side: THREE.DoubleSide, depthWrite: false
+    });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.lookAt(new THREE.Vector3().copy(pos).normalize());
     ring.userData.baseScale = 1;
@@ -226,6 +565,8 @@ function createGlobe() {
     group.userData.activity = activity;
     group.userData.ring = ring;
     group.userData.dot = dot;
+    group.userData.glow = glow;
+    group.userData.phase = Math.random() * Math.PI * 2;
 
     globeGroup.add(group);
     markers.push(group);
@@ -234,8 +575,8 @@ function createGlobe() {
   // ========== 交互 ==========
   let isDragging = false;
   let prevMouse = { x: 0, y: 0 };
-  let rotY = 0, rotX = 0;
-  let targetRotY = 0, targetRotX = 0;
+  let rotY = THREE.MathUtils.degToRad(165), rotX = 0;
+  let targetRotY = rotY, targetRotX = 0;
 
   function onPointerDown(e) {
     isDragging = true;
@@ -311,18 +652,29 @@ function createGlobe() {
     globeGroup.rotation.y = rotY;
     globeGroup.rotation.x = rotX;
 
-    // 脉冲动画
+    // 云层飘动与星空闪烁
+    cloudMat.uniforms.time.value = t;
+    starsMat.uniforms.time.value = t;
+    clouds.rotation.y += dt * 0.006;
+    stars.rotation.y += dt * 0.006;
+    orbitRings.forEach(ring => { ring.rotation.z += dt * ring.userData.speed; });
+    backGlow.material.opacity = 0.5 + Math.sin(t * 0.6) * 0.06;
+
+    // 光点脉冲动画
     markers.forEach(m => {
       const ring = m.userData.ring;
       if (ring) {
-        const s = 1 + Math.sin(t * ring.userData.pulseSpeed) * 0.3;
-        ring.scale.setScalar(s);
-        ring.material.opacity = ring.userData.baseScale * (0.6 + Math.sin(t * ring.userData.pulseSpeed) * 0.3);
+        const speed = ring.userData.pulseSpeed;
+        const pulse = Math.sin(t * speed);
+        ring.scale.setScalar(1 + pulse * 0.35);
+        ring.material.opacity = 0.45 + pulse * 0.3;
+      }
+      const glow = m.userData.glow;
+      if (glow) {
+        const phase = m.userData.phase || 0;
+        glow.scale.setScalar(0.5 * (1 + Math.sin(t * 2 + phase) * 0.18));
       }
     });
-
-    // 星星缓慢旋转
-    stars.rotation.y += dt * 0.01;
 
     renderer.render(scene, camera);
   }
