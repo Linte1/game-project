@@ -75,8 +75,8 @@ function getRemainingQuota(activity) {
 }
 
 /* ============== Three.js 地球 ============== */
-const EARTH_DAY_URL = './assets/earth-day.jpg';
-const EARTH_NIGHT_URL = './assets/earth-night.jpg';
+const EARTH_DAY_URL = './assets/earth-day.jpg?v=3';
+const EARTH_NIGHT_URL = './assets/earth-night.jpg?v=3';
 
 /** 贴图加载失败时的备用海洋贴图 */
 function createFallbackTexture(colors) {
@@ -223,10 +223,13 @@ function createGlobe() {
   const textureLoader = new THREE.TextureLoader();
   textureLoader.setCrossOrigin('anonymous');
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  let resolveDayReady;
+  const dayReady = new Promise((resolve) => { resolveDayReady = resolve; });
   textureLoader.load(EARTH_DAY_URL, (tex) => {
     tex.anisotropy = maxAniso;
     mat.uniforms.dayMap.value = tex;
-  }, undefined, () => { /* 静默降级 */ });
+    resolveDayReady();
+  }, undefined, () => resolveDayReady());
   textureLoader.load(EARTH_NIGHT_URL, (tex) => {
     tex.anisotropy = maxAniso;
     mat.uniforms.nightMap.value = tex;
@@ -689,7 +692,7 @@ function createGlobe() {
 
   animate();
 
-  return { addActivityMarker };
+  return { addActivityMarker, ready: dayReady };
 }
 
 /* ============== 活动卡片渲染 ============== */
@@ -815,7 +818,7 @@ async function openQRModal(activity) {
     image.removeAttribute('src');
     status.hidden = false;
     status.classList.add('error');
-    status.textContent = '官方小程序码生成失败，请稍后重试';
+    status.textContent = '小程序码加载失败，可重试或微信搜索「星心汇」';
     retry.hidden = false;
   }
 }
@@ -903,6 +906,10 @@ window.addEventListener('load', async () => {
   } finally {
     const boot = document.getElementById('boot');
     if (boot) {
+      // 等地球贴图就绪后再揭开遮罩，避免先看到备用贴图
+      if (globe && globe.ready) {
+        await Promise.race([globe.ready, new Promise(resolve => setTimeout(resolve, 3000))]);
+      }
       boot.classList.add('done');
       setTimeout(() => boot.remove(), 700);
     }
