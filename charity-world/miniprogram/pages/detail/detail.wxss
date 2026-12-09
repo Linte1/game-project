@@ -98,3 +98,11 @@
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.detail-state { margin: 32rpx; }
+.retry-btn {
+  margin: 24rpx auto 0;
+  padding: 16rpx 40rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
+}

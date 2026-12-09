@@ -1,88 +1,152 @@
-<view class="page">
+<view class="page" wx:if="{{!loading}}">
   <!-- 用户卡片 -->
-  <view class="user-card glass" wx:if="{{!loading}}">
+  <view class="user-card glass">
     <view class="user-bg"></view>
     <view class="user-info" wx:if="{{userInfo}}">
-      <image class="avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+      <image class="avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill" wx:if="{{userInfo.avatarUrl}}"></image>
+      <view class="avatar placeholder" wx:else><text>👤</text></view>
       <view class="user-detail">
-        <view class="user-name">{{userInfo.nickName}}</view>
+        <view class="user-name">{{userInfo.nickName || '志愿者'}}</view>
         <view class="user-sub text-dim">志愿者 · 欢迎继续传递善意</view>
       </view>
+      <button class="profile-btn" bindtap="openProfileModal">更新资料</button>
     </view>
     <view class="user-info" wx:else>
-      <view class="avatar placeholder">
-        <text>👤</text>
-      </view>
+      <view class="avatar placeholder"><text>👤</text></view>
       <view class="user-detail">
-        <view class="user-name">点击登录</view>
-        <view class="user-sub text-dim">登录后查看你的公益记录</view>
+        <view class="user-name">未登录</view>
+        <view class="user-sub text-dim">登录后记录你的公益足迹</view>
       </view>
-      <button class="login-btn" bindtap="handleLogin">登录</button>
+      <button class="profile-btn" bindtap="openProfileModal">微信登录</button>
     </view>
-    <view class="openid-mute text-mute">ID: {{openid}}</view>
   </view>
 
-  <!-- 贡献统计 -->
-  <view class="stats-card glass" wx:if="{{stats.totalActivities > 0 || !loading}}">
+  <!-- 资料编辑弹窗 -->
+  <view class="modal-mask" wx:if="{{showProfileModal}}" bindtap="closeProfileModal">
+    <view class="modal glass" catchtap="noop">
+      <view class="modal-title">{{userInfo ? '更新资料' : '设置资料'}}</view>
+      <view class="modal-body">
+        <view class="profile-edit-row">
+          <view class="profile-label">头像</view>
+          <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+            <image wx:if="{{formAvatar}}" class="avatar" src="{{formAvatar}}" mode="aspectFill"></image>
+            <view wx:else class="avatar placeholder"><text>👤</text></view>
+          </button>
+        </view>
+        <view class="profile-edit-row">
+          <view class="profile-label">昵称</view>
+          <input
+            class="nickname-input"
+            type="nickname"
+            placeholder="请输入昵称"
+            value="{{formNickName}}"
+            bindinput="onNickNameInput"
+            bindblur="onNickNameBlur"
+          />
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="modal-btn ghost" bindtap="closeProfileModal">取消</button>
+        <button class="modal-btn primary" bindtap="saveProfile" disabled="{{savingProfile}}">
+          {{savingProfile ? '保存中...' : '保存'}}
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 鼓励横幅 -->
+  <view class="encourage-banner glass" wx:if="{{userInfo && stats.activeCount > 0}}">
+    <text class="encourage-emoji">🌟</text>
+    <text class="encourage-text">你已参与 <text class="encourage-num">{{stats.activeCount}}</text> 次公益行动，谢谢你的善意</text>
+  </view>
+
+  <!-- 报名统计 -->
+  <view class="stats-card glass" wx:if="{{!loadError}}">
     <view class="stats-head">
-      <view class="stats-title">我的公益贡献</view>
+      <view class="stats-title">我的报名统计</view>
       <view class="stats-sub text-dim">每一次行动，都是世界变好的一小步</view>
     </view>
     <view class="stats-grid">
       <view class="stat-box">
-        <view class="stat-num text-accent">{{stats.totalActivities}}</view>
-        <view class="stat-label">报名活动</view>
+        <view class="stat-num text-accent">{{stats.totalRecords}}</view>
+        <view class="stat-label">全部记录</view>
       </view>
       <view class="stat-box">
-        <view class="stat-num text-accent">{{stats.completedActivities}}</view>
-        <view class="stat-label">已完成</view>
+        <view class="stat-num text-accent">{{stats.activeCount}}</view>
+        <view class="stat-label">有效报名</view>
       </view>
       <view class="stat-box">
-        <view class="stat-num text-accent">{{stats.volunteerHours}}</view>
-        <view class="stat-label">服务小时</view>
+        <view class="stat-num text-accent">{{stats.checkedInCount}}</view>
+        <view class="stat-label">已签到</view>
       </view>
       <view class="stat-box">
-        <view class="stat-num text-accent">¥{{stats.contribution}}</view>
-        <view class="stat-label">贡献估算</view>
+        <view class="stat-num text-accent">{{stats.cancelledCount}}</view>
+        <view class="stat-label">已取消</view>
       </view>
     </view>
   </view>
 
   <!-- 报名记录 -->
-  <view class="section" wx:if="{{!loading}}">
+  <view class="section">
     <view class="section-head">
       <view class="section-title">我的报名</view>
-      <view class="section-count text-dim">{{registrations.length}} 条记录</view>
+      <view class="section-count text-dim" wx:if="{{!loadError}}">{{registrations.length}} 条记录</view>
     </view>
 
-    <block wx:if="{{registrations.length > 0}}">
-      <view
-        wx:for="{{registrations}}"
-        wx:key="id"
-        class="reg-card glass"
-      >
-        <view class="reg-top">
-          <view class="reg-status status-{{item.status}}">
-            {{item.status === 'registered' ? '已报名' : item.status === 'checked_in' ? '已签到' : item.status === 'completed' ? '已完成' : '已取消'}}
+    <view class="empty glass" wx:if="{{loadError}}">
+      <view class="empty-emoji">🌱</view>
+      <view class="empty-text">{{loadError}}</view>
+      <view class="empty-tip text-mute">请检查网络连接后重试</view>
+      <button class="btn-primary retry-btn" bindtap="loadMyData">重新加载</button>
+    </view>
+
+    <block wx:else>
+      <block wx:if="{{registrations.length > 0}}">
+        <view
+          wx:for="{{registrations}}"
+          wx:key="id"
+          class="reg-card glass"
+        >
+          <view class="reg-top">
+            <view class="reg-status status-{{item.status}}">
+              {{item.status === 'registered' ? '已报名' : item.status === 'checked_in' ? '已签到' : '已取消'}}
+            </view>
+            <view
+              class="reg-title {{item.activityAvailable === false ? 'unavailable' : ''}}"
+              data-id="{{item.activityId}}"
+              data-available="{{item.activityAvailable}}"
+              bindtap="goActivity"
+            >{{item.activityTitle}}</view>
           </view>
-          <view class="reg-title" data-id="{{item.activityId}}" bindtap="goActivity">{{item.activityTitle}}</view>
+          <view class="reg-meta">
+            <view>📅 {{item.date}} · {{item.time}}</view>
+            <view>📍 {{item.location}}</view>
+          </view>
+          <view class="reg-unavailable" wx:if="{{item.activityAvailable === false}}">活动不可用</view>
+          <view class="reg-actions" wx:if="{{item.status === 'registered'}}">
+            <button
+              class="action-btn ghost"
+              data-id="{{item.id}}"
+              disabled="{{submitting}}"
+              bindtap="cancelReg"
+            >取消报名</button>
+            <button
+              wx:if="{{item.activityAvailable !== false}}"
+              class="action-btn primary"
+              data-id="{{item.id}}"
+              disabled="{{submitting}}"
+              bindtap="checkIn"
+            >现场签到</button>
+          </view>
         </view>
-        <view class="reg-meta">
-          <view>📅 {{item.date}} · {{item.time}}</view>
-          <view>📍 {{item.location}}</view>
-        </view>
-        <view class="reg-actions" wx:if="{{item.status === 'registered'}}">
-          <button class="action-btn ghost" data-id="{{item.id}}" bindtap="cancelReg">取消报名</button>
-          <button class="action-btn primary" data-id="{{item.id}}" bindtap="checkIn">现场签到</button>
-        </view>
+      </block>
+
+      <view class="empty glass" wx:else>
+        <view class="empty-emoji">🌱</view>
+        <view class="empty-text">还没有报名记录</view>
+        <view class="empty-tip text-mute">去首页发现公益活动吧</view>
       </view>
     </block>
-
-    <view class="empty glass" wx:else>
-      <view class="empty-emoji">🌱</view>
-      <view class="empty-text">还没有报名记录</view>
-      <view class="empty-tip text-mute">去首页发现公益活动吧</view>
-    </view>
   </view>
 
   <!-- 更多操作 -->
@@ -92,27 +156,30 @@
       <view class="menu-label">星心汇官网</view>
       <view class="menu-arrow">›</view>
     </view>
-    <view class="menu-item" bindtap="contactOrg">
-      <view class="menu-icon">📞</view>
-      <view class="menu-label">联系主办方</view>
-      <view class="menu-arrow">›</view>
-    </view>
     <view class="menu-item" bindtap="openSettings">
       <view class="menu-icon">⚙️</view>
       <view class="menu-label">设置</view>
       <view class="menu-arrow">›</view>
     </view>
+    <view class="menu-item" bindtap="switchAccount">
+      <view class="menu-icon">🔄</view>
+      <view class="menu-label">切换账号</view>
+      <view class="menu-arrow">›</view>
+    </view>
+    <view class="menu-item logout-item" wx:if="{{userInfo}}" bindtap="logout">
+      <view class="menu-icon">🚪</view>
+      <view class="menu-label">退出登录</view>
+      <view class="menu-arrow">›</view>
+    </view>
   </view>
 
-  <!-- 公益资质说明 -->
   <view class="foot-meta">
     <view class="text-mute">星心汇 · Charity World</view>
-    <view class="text-mute">公益资质编号: 待申请</view>
     <view class="text-mute">© 2026 让善意可及</view>
   </view>
 </view>
 
-<view class="loading" wx:if="{{loading}}">
+<view class="loading" wx:else>
   <view class="loader"></view>
   <view class="text-dim">加载中...</view>
 </view>

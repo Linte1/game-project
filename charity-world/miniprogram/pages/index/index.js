@@ -6,14 +6,18 @@ Page({
     activities: [],
     filtered: [],
     loading: true,
+    loadError: '',
     filters: [
       { key: 'all', label: '全部' },
       { key: 'weekend', label: '本周末' },
       { key: 'urgent', label: '紧急' }
     ],
     activeFilter: 'all',
-    location: null,
-    bannerStats: { volunteers: '12,847', hours: '58,321', projects: '156' }
+    bannerStats: {
+      activityCount: 0,
+      registrationCount: 0,
+      remainingQuota: 0
+    }
   },
 
   onLoad() {
@@ -21,49 +25,91 @@ Page({
   },
 
   onShow() {
-    // 每次显示刷新数据
     if (!this.data.loading) {
       this.loadActivities();
     }
-    this.tryGetLocation();
   },
 
   async loadActivities() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, loadError: '' });
     try {
-      // TODO: 上线时调用云函数
-      // const res = await wx.cloud.callFunction({ name: 'http_activities' });
-      // const activities = res.result.data;
+      if (!app.globalData.cloudAvailable || !wx.cloud) {
+        const error = new Error('当前环境不支持云开发');
+        error.displayMessage = '云开发能力不可用，请使用支持云开发的微信环境';
+        throw error;
+      }
 
-      // Mock 阶段
-      const activities = app.globalData.mockActivities.map(a => {
-        const left = a.maxQuota - a.enrolled;
+      const res = await wx.cloud.callFunction({
+        name: 'http_activities',
+        data: {}
+      });
+      const result = res.result;
+      if (!result || result.code !== 200) {
+        throw new Error((result && result.msg) || '活动接口返回异常');
+      }
+
+      const payload = result.data || {};
+      const activityList = Array.isArray(payload.activities) ? payload.activities : [];
+      const activities = activityList.map(item => {
+        const enrolled = Number(item.enrolled) || 0;
+        const maxQuota = Number(item.maxQuota) || 0;
+        const left = Math.max(
+          0,
+          Number.isFinite(Number(item.left)) ? Number(item.left) : maxQuota - enrolled
+        );
         let statusTag = 'tag-warm';
         let statusText = '进行中';
-        if (a.urgent) { statusTag = 'tag-urgent'; statusText = '紧急招募'; }
-        else if (a.status === 'cool') { statusTag = 'tag-cool'; statusText = '筹备中'; }
-        else if (left <= 3) { statusTag = 'tag-warm'; statusText = '名额紧张'; }
-        return { ...a, left, statusTag, statusText };
-      });
 
-      this.setData({ activities });
+        if (left <= 0) {
+          statusTag = 'tag-cool';
+          statusText = '名额已满';
+        } else if (item.urgent) {
+          statusTag = 'tag-urgent';
+          statusText = '紧急招募';
+        } else if (left <= 3) {
+          statusText = '名额紧张';
+        }
+
+        return { ...item, enrolled, maxQuota, left, statusTag, statusText };
+      });
+      const stats = payload.stats || {};
+
+      // 动态生成分类筛选：全部 + 活动分类 + 本周末 + 紧急
+      const categories = [...new Set(activityList.map(item => item.category).filter(Boolean))];
+      const filters = [
+        { key: 'all', label: '全部' },
+        ...categories.map(c => ({ key: `cat_${c}`, label: c })),
+        { key: 'weekend', label: '本周末' },
+        { key: 'urgent', label: '紧急' }
+      ];
+
+      this.setData({
+        activities,
+        filters,
+        bannerStats: {
+          activityCount: Number(stats.activityCount) || 0,
+          registrationCount: Number(stats.registrationCount) || 0,
+          remainingQuota: Number(stats.remainingQuota) || 0
+        }
+      });
       this.applyFilter();
     } catch (err) {
-      console.error('加载活动失败:', err);
-      wx.showToast({ title: '加载失败，请重试', icon: 'none' });
+      const loadError = err.displayMessage || '活动加载失败，请稍后重试';
+      console.error('[Index] 加载活动失败:', err);
+      this.setData({
+        activities: [],
+        filtered: [],
+        bannerStats: {
+          activityCount: 0,
+          registrationCount: 0,
+          remainingQuota: 0
+        },
+        loadError
+      });
+      wx.showToast({ title: loadError, icon: 'none' });
     } finally {
       this.setData({ loading: false });
     }
-  },
-
-  tryGetLocation() {
-    wx.getLocation({
-      type: 'gcj02',
-      success: res => {
-        this.setData({ location: `${res.latitude.toFixed(2)}, ${res.longitude.toFixed(2)}` });
-      },
-      fail: () => { /* 用户拒绝也没关系 */ }
-    });
   },
 
   switchFilter(e) {
@@ -74,12 +120,17 @@ Page({
 
   applyFilter() {
     const { activities, activeFilter } = this.data;
-    const filtered = activities.filter(a => {
+    const filtered = activities.filter(item => {
       if (activeFilter === 'all') return true;
-      if (activeFilter === 'urgent') return a.urgent || (a.maxQuota - a.enrolled <= 3);
+      if (activeFilter === 'urgent') return item.urgent || item.left <= 3;
       if (activeFilter === 'weekend') {
-        const d = new Date(a.date);
-        return d.getDay() === 0 || d.getDay() === 6;
+        if (!item.date) return false;
+        const date = new Date(String(item.date).replace(/-/g, '/'));
+        if (Number.isNaN(date.getTime())) return false;
+        return date.getDay() === 0 || date.getDay() === 6;
+      }
+      if (activeFilter.indexOf('cat_') === 0) {
+        return item.category === activeFilter.slice(4);
       }
       return true;
     });
@@ -88,10 +139,15 @@ Page({
 
   goDetail(e) {
     const id = e.currentTarget.dataset.id;
+    if (!id) return;
     wx.navigateTo({ url: `/pages/detail/detail?id=${id}` });
   },
 
-  onPullDownRefresh() {
-    this.loadActivities().then(() => wx.stopPullDownRefresh());
+  async onPullDownRefresh() {
+    try {
+      await this.loadActivities();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
   }
 });

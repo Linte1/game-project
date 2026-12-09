@@ -4,127 +4,266 @@ const app = getApp();
 Page({
   data: {
     activity: null,
+    myRegistration: null,
     enrolled: false,
     quotaLeft: 0,
-    loading: true
+    loading: true,
+    loadError: '',
+    submitting: false
   },
 
   onLoad(options) {
-    const id = options.id;
+    const id = options && options.id;
+    this.activityId = id;
+    if (!id) {
+      const loadError = '活动不存在或已下线';
+      this.setData({ loading: false, loadError });
+      wx.showToast({ title: loadError, icon: 'none' });
+      return;
+    }
     this.loadActivity(id);
   },
 
-  async loadActivity(id) {
-    this.setData({ loading: true });
-    try {
-      // TODO: 上线时调用云函数
-      // const res = await wx.cloud.callFunction({ name: 'http_activities', data: { id } });
-      // const activity = res.result.data;
+  onShow() {
+    if (this.activityId && this.data.activity && !this.data.loading && !this.data.submitting) {
+      this.loadActivity(this.activityId);
+    }
+  },
 
-      // Mock
-      const activity = app.globalData.mockActivities.find(a => a.id === id);
-      if (!activity) {
-        wx.showToast({ title: '活动不存在', icon: 'none' });
-        setTimeout(() => wx.navigateBack(), 1500);
-        return;
+  async loadActivity(id) {
+    const activityId = id || this.activityId;
+    if (!activityId) return;
+
+    this.setData({ loading: true, loadError: '' });
+    try {
+      if (!app.globalData.cloudAvailable || !wx.cloud) {
+        const error = new Error('当前环境不支持云开发');
+        error.displayMessage = '云开发能力不可用，请使用支持云开发的微信环境';
+        throw error;
       }
 
-      // 检查报名状态（Mock：随机一个）
-      const enrolled = Math.random() > 0.7;
-      const quotaLeft = Math.max(0, activity.maxQuota - activity.enrolled);
+      const res = await wx.cloud.callFunction({
+        name: 'http_activities',
+        data: { id: activityId }
+      });
+      const result = res.result;
+      if (!result || result.code !== 200) {
+        const notFound = result && result.code === 404;
+        const error = new Error((result && result.msg) || '活动详情接口返回异常');
+        error.displayMessage = notFound ? '活动不存在或已下线' : '活动加载失败，请稍后重试';
+        throw error;
+      }
 
-      // 计算状态显示
-      let statusTag = 'tag-warm', statusText = '进行中';
-      if (activity.urgent) { statusTag = 'tag-urgent'; statusText = '紧急招募'; }
-      else if (activity.status === 'cool') { statusTag = 'tag-cool'; statusText = '筹备中'; }
-      else if (quotaLeft <= 3 && quotaLeft > 0) { statusTag = 'tag-warm'; statusText = '名额紧张'; }
-      else if (quotaLeft <= 0) { statusTag = 'tag-cool'; statusText = '名额已满'; }
+      const payload = result.data || {};
+      const activity = payload.activity;
+      if (!activity) {
+        const error = new Error('活动不存在');
+        error.displayMessage = '活动不存在或已下线';
+        throw error;
+      }
+
+      const myRegistration = payload.myRegistration || null;
+      const enrolled = !!myRegistration && (
+        myRegistration.status === 'registered' || myRegistration.status === 'checked_in'
+      );
+      const enrolledCount = Number(activity.enrolled) || 0;
+      const maxQuota = Number(activity.maxQuota) || 0;
+      const quotaLeft = Math.max(
+        0,
+        Number.isFinite(Number(activity.left)) ? Number(activity.left) : maxQuota - enrolledCount
+      );
+      let statusTag = 'tag-warm';
+      let statusText = '进行中';
+
+      if (quotaLeft <= 0) {
+        statusTag = 'tag-cool';
+        statusText = '名额已满';
+      } else if (activity.urgent) {
+        statusTag = 'tag-urgent';
+        statusText = '紧急招募';
+      } else if (quotaLeft <= 3) {
+        statusText = '名额紧张';
+      }
 
       this.setData({
-        activity: { ...activity, statusTag, statusText },
+        activity: {
+          ...activity,
+          enrolled: enrolledCount,
+          maxQuota,
+          left: quotaLeft,
+          statusTag,
+          statusText
+        },
+        myRegistration,
         enrolled,
         quotaLeft
       });
     } catch (err) {
-      console.error(err);
-      wx.showToast({ title: '加载失败', icon: 'none' });
+      const loadError = err.displayMessage || '活动加载失败，请稍后重试';
+      console.error('[Detail] 加载活动失败:', err);
+      this.setData({
+        activity: null,
+        myRegistration: null,
+        enrolled: false,
+        quotaLeft: 0,
+        loadError
+      });
+      wx.showToast({ title: loadError, icon: 'none' });
     } finally {
       this.setData({ loading: false });
     }
   },
 
+  retryLoad() {
+    this.loadActivity(this.activityId);
+  },
+
   async handleEnroll() {
+    if (this.data.submitting) return;
+
+    const activity = this.data.activity;
+    if (!activity) {
+      wx.showToast({ title: this.data.loadError || '活动尚未加载', icon: 'none' });
+      return;
+    }
+
+    if (!app.globalData.userInfo) {
+      wx.showModal({
+        title: '请先登录',
+        content: '报名需要先设置头像昵称，是否前往「我的」登录？',
+        confirmText: '去登录',
+        cancelText: '取消',
+        success: res => {
+          if (res.confirm) {
+            wx.switchTab({ url: '/pages/mine/mine' });
+          }
+        }
+      });
+      return;
+    }
+
     if (this.data.enrolled) {
+      const checkedIn = this.data.myRegistration && this.data.myRegistration.status === 'checked_in';
       wx.showModal({
-        title: '已报名',
-        content: '您已报名此活动，是否查看我的报名记录？',
+        title: checkedIn ? '已签到' : '已报名',
+        content: checkedIn ? '你已签到此活动，是否查看我的报名记录？' : '你已报名此活动，是否查看我的报名记录？',
         confirmText: '查看记录',
-        success: res => { if (res.confirm) { wx.switchTab({ url: '/pages/mine/mine' }); } }
+        success: res => {
+          if (res.confirm) {
+            wx.switchTab({ url: '/pages/mine/mine' });
+          }
+        }
       });
       return;
     }
-    if (this.data.quotaLeft <= 0) {
-      wx.showToast({ title: '名额已满', icon: 'none' });
+
+    if (!app.globalData.cloudAvailable || !wx.cloud) {
+      wx.showToast({ title: '云开发能力不可用，请使用支持云开发的微信环境', icon: 'none' });
       return;
     }
 
-    wx.showLoading({ title: '提交报名中...', mask: true });
+    this.setData({ submitting: true });
     try {
-      // TODO: 上线时调用云函数 register_activity
-      // const res = await wx.cloud.callFunction({
-      //   name: 'register_activity',
-      //   data: { activityId: this.data.activity.id }
-      // });
-      // if (res.result.code !== 200) throw new Error(res.result.msg);
+      if (this.data.quotaLeft <= 0) {
+        await this.loadActivity(activity.id);
+        wx.showToast({ title: '名额已满', icon: 'none' });
+        return;
+      }
 
-      await new Promise(r => setTimeout(r, 800)); // Mock 延迟
-      wx.hideLoading();
-
-      this.setData({
-        enrolled: true,
-        quotaLeft: this.data.quotaLeft - 1,
-        'activity.enrolled': this.data.activity.enrolled + 1
+      const res = await wx.cloud.callFunction({
+        name: 'register_activity',
+        data: { activityId: activity.id }
       });
+      const result = res.result || {};
+      const message = result.msg || '';
 
-      wx.showToast({ title: '报名成功！', icon: 'success' });
+      if (result.code === 200) {
+        await this.loadActivity(activity.id);
+        wx.showModal({
+          title: '报名成功',
+          content: '报名记录已保存，是否前往「我的」查看？',
+          confirmText: '查看我的报名',
+          cancelText: '继续浏览',
+          success: res => {
+            if (res.confirm) {
+              wx.switchTab({ url: '/pages/mine/mine' });
+            }
+          }
+        });
+        return;
+      }
 
-      // 分享提示
-      wx.showModal({
-        title: '报名成功 🎉',
-        content: `「${this.data.activity.title}」\n${this.data.activity.date} · ${this.data.activity.time}\n\n我们将通过微信消息推送活动提醒。`,
-        showCancel: false,
-        confirmText: '好的'
-      });
+      const isFull = /满员|名额已满|名额不足/.test(message);
+      if (result.code === 409 || isFull) {
+        await this.loadActivity(activity.id);
+        wx.showToast({
+          title: message || (isFull ? '名额已满' : '报名状态已更新，请查看当前状态'),
+          icon: 'none'
+        });
+        return;
+      }
+
+      throw new Error(message || '报名失败，请稍后重试');
     } catch (err) {
-      wx.hideLoading();
-      wx.showToast({ title: err.message || '报名失败', icon: 'none' });
+      console.error('[Detail] 报名失败:', err);
+      wx.showToast({ title: err.message || '报名失败，请稍后重试', icon: 'none' });
+    } finally {
+      this.setData({ submitting: false });
     }
   },
 
   openLocation() {
-    // Mock 坐标，上线后从活动数据获取
+    const activity = this.data.activity;
+    const hasCoordinates = activity &&
+      typeof activity.lat === 'number' && Number.isFinite(activity.lat) &&
+      typeof activity.lng === 'number' && Number.isFinite(activity.lng);
+
+    if (!hasCoordinates) {
+      wx.showToast({ title: '未提供地图坐标', icon: 'none' });
+      return;
+    }
+
     wx.openLocation({
-      latitude: 40.008,
-      longitude: 116.3974,
-      name: this.data.activity.location,
+      latitude: activity.lat,
+      longitude: activity.lng,
+      name: activity.location || activity.title || '活动地点',
+      address: activity.location || '',
       scale: 15
     });
   },
 
   makeCall() {
-    wx.makePhoneCall({ phoneNumber: '4001234567', fail: () => {} });
+    const activity = this.data.activity;
+    const phone = activity && activity.phone ? String(activity.phone).trim() : '';
+    if (!phone) {
+      wx.showToast({ title: '未提供联系电话', icon: 'none' });
+      return;
+    }
+    wx.makePhoneCall({ phoneNumber: phone, fail: () => {} });
   },
 
   onShareAppMessage() {
-    const a = this.data.activity;
+    const activity = this.data.activity;
+    if (!activity) {
+      return {
+        title: '星心汇 · 发现公益活动',
+        path: '/pages/index/index'
+      };
+    }
     return {
-      title: `【星心汇】${a.title} —— 加入我们，让善意可及`,
-      path: `/pages/detail/detail?id=${a.id}`
+      title: `【星心汇】${activity.title} —— 加入我们，让善意可及`,
+      path: `/pages/detail/detail?id=${activity.id}`
     };
   },
 
   onShareTimeline() {
-    const a = this.data.activity;
-    return { title: `星心汇 · ${a.title}`, query: `id=${a.id}` };
+    const activity = this.data.activity;
+    if (!activity) {
+      return { title: '星心汇 · 发现公益活动' };
+    }
+    return {
+      title: `星心汇 · ${activity.title}`,
+      query: `id=${activity.id}`
+    };
   }
 });

@@ -1,83 +1,99 @@
 // cloudfunctions/checkin_activity/index.js
-// 现场签到云函数 —— LBS 位置校验（500米范围内视为到场）
+// 用户确认签到：在事务内校验报名归属、活动状态与报名状态。
 
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
-/** 计算两点间距离（米）—— Haversine 公式 */
-function calcDistance(lat1, lng1, lat2, lng2) {
-  const R = 6371000; // 地球半径（米）
-  const toRad = d => d * Math.PI / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  return R * c;
+function isConflictError(err) {
+  const message = `${(err && (err.errMsg || err.message)) || ''}`;
+  return /conflict|事务冲突|状态冲突/i.test(message);
 }
 
-exports.main = async (event, context) => {
-  const wxContext = cloud.getWXContext();
+exports.main = async (event = {}) => {
+  const wxContext = cloud.getWXContext() || {};
   const openid = wxContext.OPENID;
-  const { registrationId, latitude, longitude } = event;
+  const { registrationId } = event;
 
-  if (!registrationId || latitude == null || longitude == null) {
-    return { code: 400, msg: '参数不完整' };
-  }
+  if (!openid) return { code: 401, msg: '请先登录', data: null };
+  if (!registrationId) return { code: 400, msg: '缺少报名记录ID', data: null };
 
   try {
-    // 1. 查报名记录
-    const regRes = await db.collection('registrations').doc(registrationId).get();
-    const reg = regRes.data;
-
-    if (!reg || reg.openid !== openid) {
-      return { code: 403, msg: '无权操作' };
-    }
-    if (reg.status === 'checked_in') {
-      return { code: 400, msg: '已签到，请勿重复' };
-    }
-    if (reg.status !== 'registered') {
-      return { code: 400, msg: '当前状态无法签到' };
-    }
-
-    // 2. 查活动地点
-    const actRes = await db.collection('activities').doc(reg.activityId).get();
-    const activity = actRes.data;
-
-    if (!activity || !activity.location) {
-      return { code: 400, msg: '活动地点信息缺失' };
-    }
-
-    // 3. LBS 校验
-    const actLat = activity.location.lat;
-    const actLng = activity.location.lng;
-    const distance = calcDistance(latitude, longitude, actLat, actLng);
-
-    if (distance > 500) {
-      return {
-        code: 400,
-        msg: `距离活动地点还有 ${Math.round(distance)} 米，请到达现场后再签到`,
-        data: { distance: Math.round(distance) }
-      };
-    }
-
-    // 4. 更新签到状态
-    await db.collection('registrations').doc(registrationId).update({
-      data: {
-        status: 'checked_in',
-        checkinAt: db.serverDate(),
-        checkinLocation: { lat: latitude, lng: longitude },
-        updatedAt: db.serverDate()
+    const transaction = await db.startTransaction();
+    try {
+      const registrationRes = await transaction.collection('registrations')
+        .where({ _id: registrationId })
+        .limit(1)
+        .get();
+      const registration = registrationRes.data[0];
+      if (!registration) {
+        await transaction.rollback();
+        return { code: 404, msg: '报名记录不存在', data: null };
       }
-    });
+      if (registration.openid !== openid) {
+        await transaction.rollback();
+        return { code: 403, msg: '无权操作', data: null };
+      }
+      if (registration.status === 'checked_in') {
+        await transaction.rollback();
+        return {
+          code: 200,
+          msg: '已签到',
+          data: {
+            registrationId,
+            activityId: registration.activityId,
+            status: 'checked_in',
+            checkinAt: registration.checkinAt || null
+          }
+        };
+      }
+      if (registration.status === 'cancelled') {
+        await transaction.rollback();
+        return { code: 400, msg: '报名已取消，无法签到', data: null };
+      }
+      if (registration.status !== 'registered') {
+        await transaction.rollback();
+        return { code: 400, msg: '当前状态无法签到', data: null };
+      }
 
-    return {
-      code: 200,
-      msg: '签到成功！',
-      data: { distance: Math.round(distance) }
-    };
+      const activityRes = await transaction.collection('activities')
+        .where({ _id: registration.activityId })
+        .limit(1)
+        .get();
+      const activity = activityRes.data[0];
+      if (!activity || activity.status !== 'online') {
+        await transaction.rollback();
+        return { code: 404, msg: '活动不存在或已下线', data: null };
+      }
+
+      await transaction.collection('registrations').doc(registrationId).update({
+        data: {
+          status: 'checked_in',
+          checkinAt: db.serverDate(),
+          checkinMethod: 'user_confirm',
+          updatedAt: db.serverDate()
+        }
+      });
+      await transaction.commit();
+
+      return {
+        code: 200,
+        msg: '签到成功',
+        data: { registrationId, activityId: registration.activityId, status: 'checked_in' }
+      };
+    } catch (err) {
+      try {
+        await transaction.rollback();
+      } catch (rollbackErr) {
+        console.error('[checkin_activity] Rollback error:', rollbackErr);
+      }
+      if (isConflictError(err)) {
+        return { code: 409, msg: '报名状态已变化，请刷新后重试', data: null };
+      }
+      throw err;
+    }
   } catch (err) {
     console.error('[checkin_activity] Error:', err);
-    return { code: 500, msg: '签到失败，请稍后重试' };
+    return { code: 500, msg: '签到失败，请稍后重试', data: null };
   }
 };

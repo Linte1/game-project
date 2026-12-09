@@ -1,0 +1,9 @@
+{
+  "name": "delete_user_profile",
+  "version": "1.0.0",
+  "description": "删除当前用户的云端资料（退出登录时调用）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

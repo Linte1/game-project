@@ -3,93 +3,38 @@
 
 import * as THREE from 'three';
 
-/* ============== Mock 活动数据 ============== */
-// MVP 阶段先用 Mock 数据，上线后替换为云函数 HTTP 接口
-// 接口地址：https://<env>.service.tcloudbase.com/charity-xxx/http_activities
-const MOCK_ACTIVITIES = [
-  {
-    id: 'act_001',
-    title: '城市公园垃圾清理',
-    category: '环境保护',
-    location: '北京市朝阳区奥森公园',
-    lng: 116.3974, lat: 40.008,
-    date: '2026-12-14', time: '09:00 - 12:00',
-    enrolled: 28, maxQuota: 40,
-    status: 'warm', urgent: false,
-    organizer: '绿色北京志愿者联盟',
-    desc: '在奥林匹克森林公园开展徒步垃圾清理活动，保护城市绿肺。'
-  },
-  {
-    id: 'act_002',
-    title: '独居老人冬日陪伴',
-    category: '关爱老人',
-    location: '上海市浦东新区陆家嘴社区',
-    lng: 121.490, lat: 31.2397,
-    date: '2026-12-13', time: '14:00 - 17:00',
-    enrolled: 12, maxQuota: 15,
-    status: 'warm', urgent: true,
-    organizer: '陆家嘴爱心汇',
-    desc: '为社区独居老人提供陪伴聊天、代购代办、简单家务等服务。'
-  },
-  {
-    id: 'act_003',
-    title: '山区小学图书捐赠',
-    category: '教育助学',
-    location: '云南省临沧市云县',
-    lng: 100.089, lat: 24.134,
-    date: '2026-12-20', time: '全天',
-    enrolled: 8, maxQuota: 20,
-    status: 'cool', urgent: false,
-    organizer: '云朵读书计划',
-    desc: '为山区小学建立班级图书角，开展共读活动，点燃孩子们的阅读热情。'
-  },
-  {
-    id: 'act_004',
-    title: '流浪动物救助行动',
-    category: '动物保护',
-    location: '广州市天河区救助基地',
-    lng: 113.331, lat: 23.134,
-    date: '2026-12-15', time: '10:00 - 16:00',
-    enrolled: 5, maxQuota: 12,
-    status: 'warm', urgent: false,
-    organizer: '广州流浪动物之家',
-    desc: '为救助基地清理卫生、喂食遛狗、协助领养咨询。'
-  },
-  {
-    id: 'act_005',
-    title: '红色景区公益讲解',
-    category: '文化传承',
-    location: '江西省吉安市井冈山市',
-    lng: 114.162, lat: 26.740,
-    date: '2026-12-22', time: '08:00 - 17:00',
-    enrolled: 15, maxQuota: 20,
-    status: 'cool', urgent: false,
-    organizer: '井冈山志愿讲解团',
-    desc: '为游客提供免费红色历史讲解，传承革命精神。'
-  },
-  {
-    id: 'act_006',
-    title: '自闭症儿童手工陪伴',
-    category: '特殊关爱',
-    location: '成都市锦江区公益中心',
-    lng: 104.080, lat: 30.657,
-    date: '2026-12-16', time: '09:30 - 15:30',
-    enrolled: 3, maxQuota: 8,
-    status: 'warm', urgent: true,
-    organizer: '星愿儿童关爱中心',
-    desc: '陪同自闭症儿童进行手工创作、音乐治疗等康复活动。'
-  }
-];
+// 星心汇云开发 HTTP 接口地址。
+const ACTIVITIES_API_URL = 'https://charity-d7ge1ju7haad8a86e-1554508120.ap-shanghai.app.tcloudbase.com/charity/activities';
+const QRCODE_API_URL = 'https://charity-d7ge1ju7haad8a86e-1554508120.ap-shanghai.app.tcloudbase.com/charity/qrcode';
 
 /* ============== API 封装 ============== */
-// TODO: 上线时替换为云函数 HTTP 接口
-// const API_BASE = 'https://<env>.service.tcloudbase.com';
-// async function fetchActivities() {
-//   const res = await fetch(`${API_BASE}/charity-xxx/http_activities`);
-//   return res.json();
-// }
 async function fetchActivities() {
-  return new Promise(resolve => setTimeout(() => resolve(MOCK_ACTIVITIES), 300));
+  if (!ACTIVITIES_API_URL) throw new Error('活动接口未配置');
+
+  const res = await fetch(ACTIVITIES_API_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`活动接口 HTTP 错误：${res.status}`);
+
+  const payload = await res.json();
+  if (payload.code !== 200) throw new Error(payload.message || '活动接口业务错误');
+  if (!payload.data || !Array.isArray(payload.data.activities)) {
+    throw new Error('活动接口数据格式错误');
+  }
+  return payload.data;
+}
+
+async function fetchOfficialQRCode(activityId) {
+  if (!QRCODE_API_URL) throw new Error('小程序码接口未配置');
+
+  const res = await fetch(`${QRCODE_API_URL}?activityId=${encodeURIComponent(activityId)}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`小程序码接口 HTTP 错误：${res.status}`);
+
+  const payload = await res.json();
+  if (payload.code !== 200) throw new Error(payload.message || '小程序码接口业务错误');
+  const base64 = payload.data && payload.data.base64;
+  if (typeof base64 !== 'string' || !base64.startsWith('data:image/png;base64,')) {
+    throw new Error('小程序码接口数据格式错误');
+  }
+  return base64;
 }
 
 /* ============== 工具函数 ============== */
@@ -113,26 +58,20 @@ function latLngToVec3(lat, lng, radius = 1) {
   );
 }
 
-/** 简易 QR 码生成 —— 调用免费在线 QR API */
-function drawQR(canvas, text) {
-  const ctx = canvas.getContext('2d');
-  const size = canvas.width;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, size, size);
-  // 使用 Google Chart API 生成 QR（MVP 阶段可用，生产环境建议自建）
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    ctx.drawImage(img, 12, 12, size - 24, size - 24);
-    // 中心 LOGO
-    ctx.fillStyle = '#ffd166';
-    ctx.beginPath(); ctx.arc(size/2, size/2, 14, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#1a2236';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('★', size/2, size/2 + 1);
-  };
-  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(text)}`;
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+}
+
+function toFiniteNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function getRemainingQuota(activity) {
+  const fallback = toFiniteNumber(activity.maxQuota) - toFiniteNumber(activity.enrolled);
+  return Math.max(0, toFiniteNumber(activity.left, fallback));
 }
 
 /* ============== Three.js 地球 ============== */
@@ -244,7 +183,16 @@ function createGlobe() {
   const mouse = new THREE.Vector2();
 
   function addActivityMarker(activity) {
-    const pos = latLngToVec3(activity.lat, activity.lng, 2.52);
+    if (activity.lat == null || activity.lng == null || String(activity.lat).trim() === '' || String(activity.lng).trim() === '') {
+      return;
+    }
+    const lat = Number(activity.lat);
+    const lng = Number(activity.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return;
+    }
+
+    const pos = latLngToVec3(lat, lng, 2.52);
     const color = activity.status === 'warm' ? 0xff9f1c : activity.status === 'cool' ? 0x7f8cff : 0x666666;
     const urgent = activity.urgent;
 
@@ -309,23 +257,22 @@ function createGlobe() {
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(markers, true);
+    const hits = markers.length ? raycaster.intersectObjects(markers, true) : [];
     const tooltip = document.getElementById('globe-tooltip');
-    if (hits.length) {
-      const activity = hits[0].object.userData.activity || hits[0].object.parent.userData.activity;
-      if (activity) {
-        tooltip.classList.remove('hidden');
-        tooltip.style.left = e.clientX + 'px';
-        tooltip.style.top = e.clientY + 'px';
-        document.getElementById('gt-name').textContent = activity.title;
-        document.getElementById('gt-meta').textContent = `${activity.location} · ${activity.date}`;
-        const left = activity.maxQuota - activity.enrolled;
-        const quotaEl = document.getElementById('gt-quota');
-        if (left > 0) { quotaEl.textContent = `剩余 ${left} 个名额`; quotaEl.style.color = '#ffd166'; }
-        else { quotaEl.textContent = '名额已满'; quotaEl.style.color = '#ef476f'; }
-        document.getElementById('gt-detail').onclick = () => openQRModal(activity);
-        document.body.style.cursor = 'pointer';
-      }
+    const hitObject = hits.length ? hits[0].object : null;
+    const activity = hitObject && (hitObject.userData.activity || hitObject.parent?.userData.activity);
+    if (activity) {
+      tooltip.classList.remove('hidden');
+      tooltip.style.left = e.clientX + 'px';
+      tooltip.style.top = e.clientY + 'px';
+      document.getElementById('gt-name').textContent = activity.title || '';
+      document.getElementById('gt-meta').textContent = `${activity.location || ''} · ${activity.date || ''}`;
+      const left = getRemainingQuota(activity);
+      const quotaEl = document.getElementById('gt-quota');
+      if (left > 0) { quotaEl.textContent = `剩余 ${left} 个名额`; quotaEl.style.color = '#ffd166'; }
+      else { quotaEl.textContent = '名额已满'; quotaEl.style.color = '#ef476f'; }
+      document.getElementById('gt-detail').onclick = () => openQRModal(activity);
+      document.body.style.cursor = 'pointer';
     } else {
       tooltip.classList.add('hidden');
       document.body.style.cursor = '';
@@ -394,33 +341,41 @@ function createGlobe() {
 }
 
 /* ============== 活动卡片渲染 ============== */
+function showActivityState(title, description, isError = false) {
+  const grid = document.getElementById('activities-grid');
+  grid.innerHTML = `
+    <div class="activity-state${isError ? ' activity-error' : ''}">
+      <h3>${title}</h3>
+      <p>${description}</p>
+    </div>
+  `;
+}
+
 function renderActivities(activities) {
   const grid = document.getElementById('activities-grid');
-  grid.innerHTML = '';
-
   const filters = document.querySelectorAll('.filter-btn');
   let currentFilter = 'all';
-
-  filters.forEach(btn => {
-    btn.addEventListener('click', () => {
-      filters.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentFilter = btn.dataset.filter;
-      applyFilter();
-    });
-  });
 
   function applyFilter() {
     const filtered = activities.filter(a => {
       if (currentFilter === 'all') return true;
       if (currentFilter === 'weekend') {
         const d = new Date(a.date);
-        return d.getDay() === 0 || d.getDay() === 6;
+        return !Number.isNaN(d.getTime()) && (d.getDay() === 0 || d.getDay() === 6);
       }
-      if (currentFilter === 'urgent') return a.urgent || (a.maxQuota - a.enrolled <= 3);
+      if (currentFilter === 'urgent') return Boolean(a.urgent) || getRemainingQuota(a) <= 3;
       return true;
     });
+
     grid.innerHTML = '';
+    if (activities.length === 0) {
+      showActivityState('暂无公益活动', '当前尚未发布真实公益活动');
+      return;
+    }
+    if (filtered.length === 0) {
+      showActivityState('暂无符合条件的活动', '请切换其他筛选条件查看');
+      return;
+    }
     filtered.forEach(a => grid.appendChild(createCard(a)));
   }
 
@@ -428,18 +383,20 @@ function renderActivities(activities) {
     const card = document.createElement('div');
     card.className = 'activity-card';
 
-    const left = a.maxQuota - a.enrolled;
+    const enrolled = Math.max(0, toFiniteNumber(a.enrolled));
+    const maxQuota = Math.max(0, toFiniteNumber(a.maxQuota));
+    const left = getRemainingQuota(a);
     const statusText = a.urgent ? '紧急招募' : (a.status === 'cool' ? '筹备中' : (left <= 3 ? '名额紧张' : '进行中'));
-    const statusClass = a.urgent ? 'urgent' : a.status;
+    const statusClass = a.urgent ? 'urgent' : (a.status === 'cool' ? 'cool' : 'warm');
 
     card.innerHTML = `
       <div class="ac-status ${statusClass}">${statusText}</div>
-      <div class="ac-category">${a.category}</div>
-      <div class="ac-title">${a.title}</div>
-      <div class="ac-location">📍 ${a.location}</div>
-      <div class="ac-date">📅 ${a.date} · ${a.time}</div>
+      <div class="ac-category">${escapeHtml(a.category)}</div>
+      <div class="ac-title">${escapeHtml(a.title)}</div>
+      <div class="ac-location">📍 ${escapeHtml(a.location)}</div>
+      <div class="ac-date">📅 ${escapeHtml(a.date)} · ${escapeHtml(a.time)}</div>
       <div class="ac-quota">
-        <div class="ac-quota-text">已报名 <b>${a.enrolled}</b> / ${a.maxQuota} 人${a.urgent ? '' : (left > 0 ? ` · 剩 ${left}` : ' · 已满')}</div>
+        <div class="ac-quota-text">已报名 <b>${enrolled}</b> / ${maxQuota} 人${a.urgent ? '' : (left > 0 ? ` · 剩 ${left}` : ' · 已满')}</div>
         <button class="ac-btn" ${left <= 0 ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''}>扫码报名</button>
       </div>
     `;
@@ -452,36 +409,79 @@ function renderActivities(activities) {
     return card;
   }
 
-  activities.forEach(a => grid.appendChild(createCard(a)));
+  filters.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filters.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      applyFilter();
+    });
+  });
+
+  applyFilter();
 }
 
 /* ============== QR 弹窗 ============== */
-function openQRModal(activity) {
-  const modal = document.getElementById('qr-modal');
-  modal.classList.remove('hidden');
-  document.getElementById('qr-act-name').textContent = activity.title;
-  document.getElementById('qr-meta').innerHTML = `
-    📍 ${activity.location}<br>
-    📅 ${activity.date} · ${activity.time}<br>
-    🏢 主办方：${activity.organizer}<br>
-    <br>
-    <span style="color:var(--accent)">二维码有效期至活动开始前</span>
-  `;
-  // 小程序参数二维码 —— 上线后替换为云函数 generate_qrcode 返回的真实图片
-  // Mock 阶段直接把小程序路径编码成文字生成 QR
-  const miniappPath = `pages/detail/index?id=${activity.id}`;
-  drawQR(document.getElementById('qr-canvas'), miniappPath);
+let qrRequestSerial = 0;
+let currentQrActivity = null;
 
+async function openQRModal(activity) {
+  const requestSerial = ++qrRequestSerial;
+  currentQrActivity = activity;
+
+  const modal = document.getElementById('qr-modal');
+  const image = document.getElementById('qr-image');
+  const status = document.getElementById('qr-status');
+  const retry = document.getElementById('qr-retry');
+
+  modal.classList.remove('hidden');
+  document.getElementById('qr-act-name').textContent = activity.title || '';
+  document.getElementById('qr-meta').innerHTML = `
+    📍 ${escapeHtml(activity.location)}<br>
+    📅 ${escapeHtml(activity.date)} · ${escapeHtml(activity.time)}<br>
+    🏢 主办方：${escapeHtml(activity.organizer)}
+  `;
+  image.alt = `「${activity.title || '公益活动'}」官方小程序码`;
+  image.hidden = true;
+  image.removeAttribute('src');
+  status.hidden = false;
+  status.classList.remove('error');
+  status.textContent = '官方小程序码加载中…';
+  retry.hidden = true;
   document.body.style.overflow = 'hidden';
+
+  try {
+    const base64 = await fetchOfficialQRCode(activity.id);
+    if (requestSerial !== qrRequestSerial || currentQrActivity !== activity) return;
+    image.src = base64;
+    image.hidden = false;
+    status.hidden = true;
+  } catch (error) {
+    if (requestSerial !== qrRequestSerial || currentQrActivity !== activity) return;
+    console.error('官方小程序码加载失败：', error);
+    image.hidden = true;
+    image.removeAttribute('src');
+    status.hidden = false;
+    status.classList.add('error');
+    status.textContent = '官方小程序码生成失败，请稍后重试';
+    retry.hidden = false;
+  }
 }
 
-document.getElementById('qr-close').addEventListener('click', () => {
+function closeQRModal() {
+  qrRequestSerial += 1;
+  currentQrActivity = null;
   document.getElementById('qr-modal').classList.add('hidden');
+  const image = document.getElementById('qr-image');
+  image.hidden = true;
+  image.removeAttribute('src');
   document.body.style.overflow = '';
-});
-document.getElementById('qr-modal').querySelector('.modal-mask').addEventListener('click', () => {
-  document.getElementById('qr-modal').classList.add('hidden');
-  document.body.style.overflow = '';
+}
+
+document.getElementById('qr-close').addEventListener('click', closeQRModal);
+document.getElementById('qr-modal').querySelector('.modal-mask').addEventListener('click', closeQRModal);
+document.getElementById('qr-retry').addEventListener('click', () => {
+  if (currentQrActivity) openQRModal(currentQrActivity);
 });
 
 /* ============== 统计数字动画 ============== */
@@ -495,6 +495,12 @@ function animateNumber(el, target, duration = 1500, suffix = '') {
     if (p < 1) requestAnimationFrame(update);
   }
   requestAnimationFrame(update);
+}
+
+function updateStats(stats = {}) {
+  animateNumber(document.getElementById('stat-activities'), Math.max(0, toFiniteNumber(stats.activityCount)));
+  animateNumber(document.getElementById('stat-registrations'), Math.max(0, toFiniteNumber(stats.registrationCount)));
+  animateNumber(document.getElementById('stat-quota'), Math.max(0, toFiniteNumber(stats.remainingQuota)));
 }
 
 /* ============== 导航高亮 ============== */
@@ -517,32 +523,36 @@ function setupNav() {
 
 /* ============== 启动 ============== */
 window.addEventListener('load', async () => {
-  // 隐藏启动遮罩
-  setTimeout(() => {
+  let globe = null;
+
+  try {
+    try {
+      globe = createGlobe();
+    } catch (error) {
+      console.error('地球初始化失败：', error);
+    }
+
+    try {
+      setupNav();
+    } catch (error) {
+      console.error('导航初始化失败：', error);
+    }
+
+    try {
+      const data = await fetchActivities();
+      renderActivities(data.activities);
+      updateStats(data.activities.length === 0 ? {} : data.stats);
+      if (globe) data.activities.forEach(activity => globe.addActivityMarker(activity));
+    } catch (error) {
+      console.error('活动数据加载失败：', error);
+      showActivityState('活动加载失败，请稍后重试', '真实活动数据暂时无法获取', true);
+      updateStats();
+    }
+  } finally {
     const boot = document.getElementById('boot');
-    boot.classList.add('done');
-    setTimeout(() => boot.remove(), 700);
-  }, 800);
-
-  // 初始化地球
-  const globe = createGlobe();
-
-  // 加载活动数据
-  const activities = await fetchActivities();
-
-  // 渲染活动卡片
-  renderActivities(activities);
-
-  // 添加地球光点
-  activities.forEach(a => globe.addActivityMarker(a));
-
-  // 统计数据（Mock，上线后从云函数获取）
-  animateNumber(document.getElementById('stat-volunteers'), 12847);
-  animateNumber(document.getElementById('stat-hours'), 58321);
-  animateNumber(document.getElementById('stat-projects'), 156);
-
-  // 导航
-  setupNav();
-
-  toast('欢迎来到星心汇 · Charity World', 'good');
+    if (boot) {
+      boot.classList.add('done');
+      setTimeout(() => boot.remove(), 700);
+    }
+  }
 });

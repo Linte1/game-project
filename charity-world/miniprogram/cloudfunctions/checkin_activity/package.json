@@ -1,7 +1,7 @@
 {
   "name": "checkin_activity",
   "version": "1.0.0",
-  "description": "公益活动现场签到 - LBS校验",
+  "description": "公益活动用户确认签到 - 事务状态校验",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~2.6.3"

@@ -1,0 +1,9 @@
+{
+  "name": "save_user_profile",
+  "version": "1.0.0",
+  "description": "保存用户头像和昵称到 users 集合",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>星心汇 · Charity World</title>
 <meta name="description" content="连接志愿者与公益活动 —— 一个公益项目的探索与报名平台" />
-<link rel="stylesheet" href="./style.css?v=1" />
+<link rel="stylesheet" href="./style.css?v=2" />
 <script type="importmap">
 {
   "imports": {
@@ -58,16 +58,16 @@
   </nav>
   <div class="nav-stats">
     <div class="stat-item">
-      <span class="stat-num" id="stat-volunteers">0</span>
-      <span class="stat-label">志愿者</span>
+      <span class="stat-num" id="stat-activities">0</span>
+      <span class="stat-label">当前活动</span>
     </div>
     <div class="stat-item">
-      <span class="stat-num" id="stat-hours">0</span>
-      <span class="stat-label">服务时长</span>
+      <span class="stat-num" id="stat-registrations">0</span>
+      <span class="stat-label">有效报名</span>
     </div>
     <div class="stat-item">
-      <span class="stat-num" id="stat-projects">0</span>
-      <span class="stat-label">公益项目</span>
+      <span class="stat-num" id="stat-quota">0</span>
+      <span class="stat-label">剩余名额</span>
     </div>
   </div>
 </header>
@@ -130,12 +130,14 @@
     <div class="qr-content">
       <div class="qr-left">
         <div class="qr-title">扫码加入「<span id="qr-act-name"></span>」</div>
-        <div class="qr-desc">使用微信扫描二维码，即可进入小程序一键报名。报名后将推送活动提醒与签到通知。</div>
+        <div class="qr-desc">微信扫码进入活动详情，名额以小程序实时数据为准。</div>
         <div class="qr-meta" id="qr-meta"></div>
       </div>
       <div class="qr-right">
-        <canvas id="qr-canvas" width="220" height="220"></canvas>
-        <div class="qr-tip">微信扫一扫 · 立即报名</div>
+        <img id="qr-image" alt="活动官方小程序码" width="220" height="220" hidden />
+        <div id="qr-status" class="qr-status" role="status" aria-live="polite">官方小程序码加载中…</div>
+        <button id="qr-retry" class="btn ghost qr-retry" type="button" hidden>重试</button>
+        <div class="qr-tip">微信扫一扫 · 查看活动详情</div>
       </div>
     </div>
   </div>
@@ -152,18 +154,18 @@
   <div class="about-grid">
     <div class="about-card">
       <div class="ac-icon">🎯</div>
-      <h3>精准匹配</h3>
-      <p>基于地理位置与个人偏好，为每一位志愿者推荐最合适的公益机会。</p>
+      <h3>同源活动数据</h3>
+      <p>网站与小程序读取同一云端活动数据，仅展示已发布的真实公益活动。</p>
     </div>
     <div class="about-card">
       <div class="ac-icon">🤝</div>
-      <h3>实时沟通</h3>
-      <p>活动组织者与志愿者实时消息通道，签到、提醒、反馈一站式解决。</p>
+      <h3>真实报名与名额同步</h3>
+      <p>报名数与剩余名额来自云端记录，并以小程序实时数据为准。</p>
     </div>
     <div class="about-card">
       <div class="ac-icon">📊</div>
-      <h3>透明公益</h3>
-      <p>每一笔捐赠、每一小时服务，全部公开可查，让善意看得见。</p>
+      <h3>主动到场确认与云端签到记录</h3>
+      <p>参与者到场后主动确认，签到结果写入云端记录。</p>
     </div>
   </div>
 </section>
@@ -175,15 +177,10 @@
       <div class="brand-dot"></div>
       <span>星心汇 Charity World</span>
     </div>
-    <div class="footer-links">
-      <a href="#">公益资质</a>
-      <a href="#">隐私政策</a>
-      <a href="#">联系我们</a>
-    </div>
     <div class="footer-copy">© 2026 星心汇 · 让善意可及</div>
   </div>
 </footer>
 
-<script type="module" src="./src/main.js?v=1"></script>
+<script type="module" src="./src/main.js?v=2"></script>
 </body>
 </html>

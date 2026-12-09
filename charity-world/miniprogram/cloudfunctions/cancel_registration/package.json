@@ -1,0 +1,9 @@
+{
+  "name": "cancel_registration",
+  "version": "1.0.0",
+  "description": "取消公益活动报名 - 事务同步名额",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

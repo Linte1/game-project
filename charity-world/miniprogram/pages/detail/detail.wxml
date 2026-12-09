@@ -1,4 +1,4 @@
-<view class="page" wx:if="{{activity && !loading}}">
+<view class="page" wx:if="{{activity && !loading && !loadError}}">
   <!-- 活动主卡片 -->
   <view class="detail-card glass">
     <view class="detail-header">
@@ -44,11 +44,11 @@
         <view class="info-value">{{activity.organizer}}</view>
       </view>
     </view>
-    <view class="info-row" bindtap="makeCall">
+    <view class="info-row" wx:if="{{activity.phone}}" bindtap="makeCall">
       <view class="info-icon">📞</view>
       <view class="info-content">
         <view class="info-label">联系电话</view>
-        <view class="info-value text-accent">点击拨打</view>
+        <view class="info-value text-accent">{{activity.phone}} · 点击拨打</view>
       </view>
     </view>
   </view>
@@ -64,11 +64,17 @@
 
   <!-- 底部报名按钮 -->
   <view class="bottom-bar">
-    <button wx:if="{{!enrolled && quotaLeft > 0}}" class="btn-primary" bindtap="handleEnroll">
-      立即报名 · 剩 {{quotaLeft}} 名额
+    <button
+      wx:if="{{!enrolled && quotaLeft > 0}}"
+      class="btn-primary"
+      disabled="{{submitting}}"
+      bindtap="handleEnroll"
+    >
+      <text wx:if="{{submitting}}">提交中...</text>
+      <text wx:else>立即报名 · 剩 {{quotaLeft}} 名额</text>
     </button>
     <button wx:elif="{{enrolled}}" class="btn-ghost" bindtap="handleEnroll">
-      ✓ 已报名 · 查看详情
+      {{myRegistration.status === 'checked_in' ? '✓ 已签到 · 查看记录' : '✓ 已报名 · 查看记录'}}
     </button>
     <button wx:else class="btn-ghost disabled" disabled>
       名额已满
@@ -76,7 +82,13 @@
   </view>
 </view>
 
-<view class="loading" wx:if="{{loading}}">
+<view class="loading" wx:elif="{{loading}}">
   <view class="loader"></view>
   <view class="text-dim">加载中...</view>
+</view>
+
+<view class="empty glass detail-state" wx:else>
+  <view class="empty-icon">🌱</view>
+  <view>{{loadError || '活动加载失败，请稍后重试'}}</view>
+  <button class="btn-primary retry-btn" bindtap="retryLoad">重新加载</button>
 </view>
