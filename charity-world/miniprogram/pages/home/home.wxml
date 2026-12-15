@@ -1,0 +1,131 @@
+<view class="page">
+  <!-- 顶部问候 -->
+  <view class="hero glass">
+    <view class="hero-top">
+      <view class="hero-badge"><view class="glow-dot"></view>星心汇 · 公益</view>
+      <view class="hero-date">{{todayText}}</view>
+    </view>
+    <view class="hero-title">今天有空，就去做件小事</view>
+    <view class="hero-sub">附近的活动、你的公益时长，都在这一页</view>
+  </view>
+
+  <!-- 数据看板 -->
+  <view class="board glass">
+    <view class="board-item">
+      <view class="board-num">{{bannerStats.activityCount}}</view>
+      <view class="board-label">在招活动</view>
+    </view>
+    <view class="board-line"></view>
+    <view class="board-item">
+      <view class="board-num">{{bannerStats.registrationCount}}</view>
+      <view class="board-label">累计报名</view>
+    </view>
+    <view class="board-line"></view>
+    <view class="board-item">
+      <view class="board-num">{{bannerStats.remainingQuota}}</view>
+      <view class="board-label">剩余名额</view>
+    </view>
+    <view class="board-line"></view>
+    <view class="board-item">
+      <view class="board-num">{{bannerStats.cityCount}}</view>
+      <view class="board-label">覆盖城市</view>
+    </view>
+  </view>
+
+  <!-- 近期日程 -->
+  <view class="cal-card glass">
+    <view class="cal-head">
+      <view class="block-title">近期日程</view>
+      <view class="cal-hint">未来 7 天</view>
+    </view>
+    <view class="cal-strip">
+      <view
+        wx:for="{{weekDays}}"
+        wx:key="date"
+        class="cal-day {{item.has ? 'has' : ''}} {{selectedDate === item.date ? 'active' : ''}}"
+        data-date="{{item.date}}"
+        bindtap="tapDay"
+      >
+        <view class="cal-week">{{item.weekday}}</view>
+        <view class="cal-num">{{item.day}}</view>
+        <view class="cal-dot {{item.has ? 'on' : ''}}"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 当日活动 -->
+  <view class="day-card glass">
+    <view class="day-head">
+      <view class="day-title">{{selectedLabel}}</view>
+      <view class="day-count">{{dayTotal}} 场活动</view>
+    </view>
+
+    <view class="day-loading" wx:if="{{loading}}">正在加载...</view>
+
+    <block wx:elif="{{dayActivities.length > 0}}">
+      <view
+        class="day-item"
+        wx:for="{{dayActivities}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="day-time">{{item.time}}</view>
+        <view class="day-main">
+          <view class="day-name">{{item.title}}</view>
+          <view class="day-meta">{{item.location}}</view>
+        </view>
+        <view class="day-quota {{item.left <= 0 ? 'full' : ''}}">
+          {{item.left <= 0 ? '已满' : '剩 ' + item.left}}
+        </view>
+      </view>
+      <view class="day-more" wx:if="{{dayMore > 0}}" bindtap="goActivities">
+        还有 {{dayMore}} 场，去公益活动看全部 ›
+      </view>
+    </block>
+
+    <view class="day-empty" wx:else>
+      <view class="day-empty-text">这一天暂无活动</view>
+      <view class="day-empty-tip">换个日期看看，或去公益活动页挑一场</view>
+    </view>
+  </view>
+
+  <!-- 我的成长 -->
+  <view class="grow-card glass">
+    <block wx:if="{{growth.logged}}">
+      <view class="grow-head">
+        <view class="block-title">我的成长</view>
+        <view class="grow-level">{{growth.levelName}}</view>
+      </view>
+      <view class="grow-hours">
+        <text class="grow-num">{{growth.hours}}</text>
+        <text class="grow-unit">小时公益时长</text>
+      </view>
+      <view class="grow-bar">
+        <view class="grow-fill" style="width: {{growth.progress}}%"></view>
+      </view>
+      <view class="grow-tip" wx:if="{{growth.nextName}}">再积 {{growth.toNext}} 小时晋升 {{growth.nextName}}</view>
+      <view class="grow-tip" wx:else>已达最高等级，感谢你的长期投入</view>
+    </block>
+    <block wx:else>
+      <view class="block-title">我的成长</view>
+      <view class="grow-guest">设置资料后，这里会记录你的公益时长与等级</view>
+      <view class="grow-btn" bindtap="goMine">去登录</view>
+    </block>
+  </view>
+
+  <!-- 公益地图入口 -->
+  <view class="map-card" bindtap="goWebsite">
+    <view class="map-grid">
+      <view class="map-cell" wx:for="{{mapCells}}" wx:key="*this"></view>
+    </view>
+    <view class="map-copy">
+      <view class="map-kicker">CHARITY MAP</view>
+      <view class="map-title">在地球上看全国公益地图</view>
+      <view class="map-sub">官网实时展示各省市志愿活动分布，点击复制链接后用浏览器打开</view>
+    </view>
+    <view class="map-arrow">›</view>
+  </view>
+
+  <view class="all-btn" bindtap="goActivities">查看全部公益活动 ›</view>
+</view>

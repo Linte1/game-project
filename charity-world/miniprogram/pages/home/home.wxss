@@ -1,0 +1,359 @@
+/* ===== 顶部问候 ===== */
+.hero {
+  padding: 36rpx 34rpx 32rpx;
+  margin-bottom: 20rpx;
+}
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.hero-badge {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+}
+
+.hero-date {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  letter-spacing: 1rpx;
+}
+
+.hero-title {
+  font-size: 44rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  line-height: 1.36;
+  margin-bottom: 12rpx;
+}
+
+.hero-sub {
+  font-size: 24rpx;
+  color: var(--ink-3);
+}
+
+/* ===== 数据看板 ===== */
+.board {
+  display: flex;
+  align-items: center;
+  padding: 28rpx 10rpx;
+  margin-bottom: 20rpx;
+}
+
+.board-item { flex: 1; text-align: center; }
+
+.board-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink-1);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-label {
+  font-size: 20rpx;
+  color: var(--ink-3);
+  margin-top: 6rpx;
+  letter-spacing: 1rpx;
+}
+
+.board-line {
+  width: 1rpx;
+  height: 40rpx;
+  background: var(--line);
+}
+
+/* ===== 近期日程 ===== */
+.cal-card {
+  padding: 26rpx 24rpx 22rpx;
+  margin-bottom: 20rpx;
+}
+
+.cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8rpx;
+  margin-bottom: 18rpx;
+}
+
+.block-title { font-size: 28rpx; font-weight: 700; letter-spacing: 1rpx; }
+
+.cal-hint { font-size: 21rpx; color: var(--ink-4); }
+
+.cal-strip { display: flex; gap: 8rpx; }
+
+.cal-day {
+  flex: 1;
+  padding: 14rpx 0 12rpx;
+  border-radius: 16rpx;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1rpx solid transparent;
+}
+
+.cal-week { font-size: 19rpx; color: var(--ink-4); }
+.cal-num {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  margin: 4rpx auto 0;
+  background: transparent;
+}
+.cal-dot.on { background: var(--brand); }
+
+.cal-day.has {
+  background: var(--surface);
+  border-color: var(--brand-line);
+}
+.cal-day.has .cal-week { color: var(--brand); }
+.cal-day.has .cal-num { color: var(--ink-1); }
+
+.cal-day.active {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.cal-day.active .cal-week,
+.cal-day.active .cal-num { color: #ffffff; }
+.cal-day.active .cal-dot.on { background: rgba(255, 255, 255, 0.9); }
+
+/* ===== 当日活动 ===== */
+.day-card {
+  padding: 26rpx 30rpx 18rpx;
+  margin-bottom: 20rpx;
+}
+
+.day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 18rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.day-title { font-size: 28rpx; font-weight: 700; }
+.day-count { font-size: 21rpx; color: var(--ink-3); }
+
+.day-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+.day-item:last-child { border-bottom: none; }
+
+.day-time {
+  flex-shrink: 0;
+  width: 128rpx;
+  font-size: 22rpx;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-main { flex: 1; min-width: 0; }
+
+.day-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-meta {
+  font-size: 21rpx;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-quota {
+  flex-shrink: 0;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+.day-quota.full { color: var(--ink-4); }
+
+.day-more {
+  padding: 18rpx 0 8rpx;
+  font-size: 22rpx;
+  color: var(--brand);
+  text-align: center;
+}
+
+.day-loading {
+  padding: 30rpx 0;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.day-empty { padding: 34rpx 0 26rpx; text-align: center; }
+.day-empty-text { font-size: 26rpx; color: var(--ink-2); }
+.day-empty-tip { font-size: 21rpx; color: var(--ink-4); margin-top: 8rpx; }
+
+/* ===== 我的成长 ===== */
+.grow-card {
+  padding: 28rpx 30rpx;
+  margin-bottom: 20rpx;
+}
+
+.grow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14rpx;
+}
+
+.grow-level {
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  font-size: 19rpx;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+}
+
+.grow-hours {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+
+.grow-num {
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.grow-unit { font-size: 22rpx; color: var(--ink-3); }
+
+.grow-bar {
+  height: 8rpx;
+  border-radius: 8rpx;
+  background: rgba(31, 42, 51, 0.06);
+  overflow: hidden;
+  margin-bottom: 12rpx;
+}
+
+.grow-fill {
+  height: 100%;
+  border-radius: 8rpx;
+  background: var(--brand);
+  transition: width 0.6s ease;
+}
+
+.grow-tip { font-size: 21rpx; color: var(--ink-3); }
+
+.grow-guest {
+  font-size: 23rpx;
+  color: var(--ink-3);
+  line-height: 1.6;
+  margin: 12rpx 0 20rpx;
+}
+
+.grow-btn {
+  display: inline-block;
+  padding: 12rpx 30rpx;
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+}
+
+/* ===== 公益地图入口 ===== */
+.map-card {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 28rpx;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+  border: 1rpx solid var(--brand-line);
+}
+
+.map-grid {
+  display: flex;
+  flex-wrap: wrap;
+  width: 132rpx;
+  height: 132rpx;
+  flex-shrink: 0;
+}
+
+.map-cell {
+  width: 44rpx;
+  height: 44rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--brand-line);
+}
+
+.map-copy { flex: 1; min-width: 0; }
+
+.map-kicker {
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  color: var(--brand);
+  margin-bottom: 6rpx;
+}
+
+.map-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-bottom: 6rpx;
+}
+
+.map-sub {
+  font-size: 21rpx;
+  color: var(--ink-3);
+  line-height: 1.6;
+}
+
+.map-arrow {
+  flex-shrink: 0;
+  font-size: 34rpx;
+  color: var(--ink-4);
+}
+
+/* ===== 全部活动入口 ===== */
+.all-btn {
+  margin-top: 28rpx;
+  padding: 22rpx 0;
+  border-radius: 16rpx;
+  text-align: center;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1rpx solid var(--brand-line);
+}
+.all-btn:active { background: var(--brand-soft); }
