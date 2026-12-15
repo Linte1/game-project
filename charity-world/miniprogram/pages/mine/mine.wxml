@@ -168,9 +168,14 @@
         </view>
         <view class="profile-edit-row">
           <view class="profile-label">城市</view>
-          <picker mode="region" class="city-picker" bindchange="onCityChange">
-            <view class="city-value {{formCity ? '' : 'city-empty'}}">{{formCity || '选择城市'}} ›</view>
-          </picker>
+          <view class="city-row">
+            <picker mode="region" class="city-picker" bindchange="onCityChange">
+              <view class="city-value {{formCity ? '' : 'city-empty'}}">{{formCity || '选择城市'}} ›</view>
+            </picker>
+            <view class="locate-btn {{locating ? 'busy' : ''}}" bindtap="locateCity">
+              {{locating ? '定位中' : '定位'}}
+            </view>
+          </view>
         </view>
       </view>
       <view class="modal-actions">

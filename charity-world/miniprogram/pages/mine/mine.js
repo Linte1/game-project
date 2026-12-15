@@ -53,6 +53,48 @@ const EMPTY_GROWTH = {
   ...buildLevel(0)
 };
 
+// 去掉「市/省/区/县」后缀，便于把定位坐标匹配到活动城市
+function normalizeCity(name) {
+  return String(name || '').replace(/[市省区县]$/, '').trim();
+}
+
+// 球面距离（km），用于就近匹配城市
+function distanceKm(lat1, lng1, lat2, lng2) {
+  const toRad = value => (value * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.pow(Math.sin(dLat / 2), 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.pow(Math.sin(dLng / 2), 2);
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// 优先取模糊定位（权限门槛低），失败再尝试精确位置
+function readFuzzyLocation() {
+  return new Promise((resolve, reject) => {
+    if (typeof wx.getFuzzyLocation !== 'function') {
+      reject(new Error('getFuzzyLocation 不支持'));
+      return;
+    }
+    wx.getFuzzyLocation({ type: 'wgs84', success: resolve, fail: reject });
+  });
+}
+
+function readPreciseLocation() {
+  return new Promise((resolve, reject) => {
+    if (typeof wx.getLocation !== 'function') {
+      reject(new Error('getLocation 不支持'));
+      return;
+    }
+    wx.getLocation({ type: 'gcj02', success: resolve, fail: reject });
+  });
+}
+
+// 区分「用户拒绝授权」和普通定位失败
+function isLocationDenied(err) {
+  const message = String((err && (err.errMsg || err.message)) || '');
+  return /auth|deny|denied|permission/i.test(message);
+}
+
 Page({
   data: {
     userInfo: null,
@@ -61,6 +103,7 @@ Page({
     formCity: '',
     showProfileModal: false,
     savingProfile: false,
+    locating: false,
     stats: normalizeStats(),
     registrations: [],
     footprints: [],
@@ -212,6 +255,94 @@ Page({
   onCityChange(e) {
     const value = e.detail.value || [];
     this.setData({ formCity: value[1] || value[0] || '' });
+  },
+
+  // 用活动坐标建立「城市-坐标」池，定位后取最近的城市
+  async getCityPool() {
+    if (this.cityPool && this.cityPool.length) return this.cityPool;
+
+    const res = await wx.cloud.callFunction({ name: 'http_activities', data: {} });
+    const result = res.result || {};
+    if (result.code !== 200) {
+      throw new Error(result.msg || '活动城市加载失败');
+    }
+
+    const list = (result.data && result.data.activities) || [];
+    const pool = new Map();
+    list.forEach(item => {
+      const key = normalizeCity(item.city || item.province);
+      const lat = Number(item.lat);
+      const lng = Number(item.lng);
+      if (!key || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (!pool.has(key)) {
+        pool.set(key, {
+          name: String(item.city || item.province || '').trim(),
+          lat,
+          lng
+        });
+      }
+    });
+
+    this.cityPool = Array.from(pool.values());
+    return this.cityPool;
+  },
+
+  // 定位按钮：取当前位置并自动填写最近的活动城市
+  async locateCity() {
+    if (this.data.locating) return;
+
+    if (!app.globalData.cloudAvailable || !wx.cloud) {
+      wx.showToast({ title: '云开发能力不可用', icon: 'none' });
+      return;
+    }
+
+    this.setData({ locating: true });
+    try {
+      let position;
+      try {
+        position = await readFuzzyLocation();
+      } catch (fuzzyErr) {
+        position = await readPreciseLocation();
+      }
+
+      const lat = Number(position && position.latitude);
+      const lng = Number(position && position.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        throw new Error('未获取到坐标');
+      }
+
+      const pool = await this.getCityPool();
+      if (!pool.length) {
+        throw new Error('暂无可匹配的活动城市');
+      }
+
+      let nearest = null;
+      pool.forEach(item => {
+        const distance = distanceKm(lat, lng, item.lat, item.lng);
+        if (!nearest || distance < nearest.distance) {
+          nearest = { ...item, distance };
+        }
+      });
+
+      this.setData({ formCity: nearest.name });
+      wx.showToast({ title: `已定位到${nearest.name}`, icon: 'none' });
+    } catch (err) {
+      console.error('[Mine] 定位失败:', err);
+      if (isLocationDenied(err)) {
+        wx.showModal({
+          title: '需要位置权限',
+          content: '开启位置权限后可自动填写所在城市，也可以直接手动选择城市。',
+          confirmText: '去开启',
+          success: res => {
+            if (res.confirm) wx.openSetting({ fail: () => {} });
+          }
+        });
+        return;
+      }
+      wx.showToast({ title: '定位失败，请手动选择城市', icon: 'none' });
+    } finally {
+      this.setData({ locating: false });
+    }
   },
 
   async saveProfile() {

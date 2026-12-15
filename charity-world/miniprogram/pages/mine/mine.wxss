@@ -78,7 +78,13 @@
   background: rgba(31, 42, 51, 0.05);
 }
 
-.city-picker { width: 340rpx; }
+.city-row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.city-picker { width: 250rpx; }
 
 .city-value {
   height: 68rpx;
@@ -90,9 +96,36 @@
   background: var(--surface-2);
   font-size: 26rpx;
   color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .city-empty { color: var(--ink-4); }
+
+.locate-btn {
+  margin-left: 12rpx;
+  flex-shrink: 0;
+  height: 68rpx;
+  line-height: 66rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  border-radius: 12rpx;
+  border: 1rpx solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 24rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.locate-btn:active { opacity: 0.75; }
+
+.locate-btn.busy {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
 
 .profile-btn {
   padding: 10rpx 24rpx;

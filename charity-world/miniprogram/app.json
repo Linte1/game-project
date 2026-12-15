@@ -47,6 +47,15 @@
       }
     ]
   },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于自动填写你所在的城市，匹配附近的志愿活动"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getFuzzyLocation",
+    "getLocation"
+  ],
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"
