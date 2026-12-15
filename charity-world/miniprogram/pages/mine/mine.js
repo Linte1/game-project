@@ -79,10 +79,14 @@ function readFuzzyLocation() {
   });
 }
 
-// 区分「用户拒绝授权」和普通定位失败
-function isLocationDenied(err) {
-  const message = String((err && (err.errMsg || err.message)) || '');
-  return /auth|deny|denied|permission/i.test(message);
+// 读取位置授权状态：true 已授权 / false 已拒绝 / undefined 从未申请过
+function getLocationAuthState() {
+  return new Promise(resolve => {
+    wx.getSetting({
+      success: res => resolve((res.authSetting || {})['scope.userLocation']),
+      fail: () => resolve(undefined)
+    });
+  });
 }
 
 Page({
@@ -314,11 +318,14 @@ Page({
     } catch (err) {
       console.error('[Mine] 定位失败:', err);
       const errMsg = String((err && err.errMsg) || '');
-      if (/not declared|privacy|scope/i.test(errMsg)) {
+      if (/not declared|privacy/i.test(errMsg)) {
         wx.showToast({ title: '定位接口未开通，请手动选择城市', icon: 'none' });
         return;
       }
-      if (isLocationDenied(err)) {
+
+      // 只有用户真的拒绝过才引导去设置，否则打开的是空白设置页
+      const authState = await getLocationAuthState();
+      if (authState === false) {
         wx.showModal({
           title: '需要位置权限',
           content: '开启位置权限后可自动填写所在城市，也可以直接手动选择城市。',
@@ -329,7 +336,7 @@ Page({
         });
         return;
       }
-      wx.showToast({ title: '定位失败，请手动选择城市', icon: 'none' });
+      wx.showToast({ title: '定位未生效，请手动选择城市', icon: 'none' });
     } finally {
       this.setData({ locating: false });
     }
