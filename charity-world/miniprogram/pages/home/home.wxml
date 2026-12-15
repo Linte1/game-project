@@ -142,7 +142,7 @@
   <block wx:if="{{cityOptions.length > 0}}">
     <view class="section-head">
       <view class="section-title">{{cityIsMine ? '我的城市' : '按城市逛'}}</view>
-      <view class="section-sub">{{cityTotal}} 场 · {{cityFilter}}</view>
+      <view class="section-sub">{{cityEmpty ? '暂无活动' : cityTotal + ' 场'}} · {{cityFilter}}</view>
     </view>
     <scroll-view scroll-x class="city-bar" enhanced show-scrollbar="{{false}}">
       <view
@@ -151,8 +151,35 @@
         wx:key="name"
         data-name="{{item.name}}"
         bindtap="tapCity"
-      >{{item.name}} · {{item.count}}</view>
+      >{{item.name}}{{item.count ? ' · ' + item.count : ''}}</view>
     </scroll-view>
+
+    <!-- 本地没有活动：提示 + 其他地区活动 -->
+    <view class="city-card glass local-empty" wx:if="{{cityEmpty}}">
+      <view class="local-title">{{cityFilter}}暂无志愿活动</view>
+      <view class="local-tip">我们正在联系当地公益机构，先看看其他地区的活动</view>
+    </view>
+
+    <view class="city-card glass" wx:if="{{cityEmpty && otherActivities.length > 0}}">
+      <view class="other-head">其他地区活动</view>
+      <view
+        class="day-item"
+        wx:for="{{otherActivities}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="day-time">{{item.date}}</view>
+        <view class="day-main">
+          <view class="day-name">{{item.title}}</view>
+          <view class="day-meta">{{item.city}} · {{item.location}}</view>
+        </view>
+        <view class="day-quota {{item.left <= 0 ? 'full' : ''}}">
+          {{item.left <= 0 ? '已满' : '剩 ' + item.left}}
+        </view>
+      </view>
+      <view class="day-more" bindtap="goActivities">去公益活动看全部 ›</view>
+    </view>
 
     <view class="city-card glass" wx:if="{{cityActivities.length > 0}}">
       <view

@@ -103,6 +103,8 @@ Page({
     cityIsMine: false,
     cityActivities: [],
     cityTotal: 0,
+    cityEmpty: false,
+    otherActivities: [],
     organizers: [],
     myLogged: false,
     myRecent: []
@@ -164,16 +166,10 @@ Page({
         has: activities.some(item => item.date === day.date)
       }));
 
-      // 城市聚合：按市优先，没有市则用省；资料里填了城市的用户优先展示自己的城市
+      // 城市聚合：按市优先，没有市则用省；资料里的城市即使没有活动也放在首位
       const allCities = countBy(activities, item => item.city || item.province);
-      let cityOptions = allCities.slice(0, 5);
-      const myCity = this.matchMyCity(cityOptions);
-      if (myCity) {
-        cityOptions = [
-          cityOptions.find(item => item.name === myCity),
-          ...cityOptions.filter(item => item.name !== myCity)
-        ];
-      }
+      const local = this.ensureMyCity(allCities.slice(0, 5));
+      const cityOptions = local.cities;
 
       this.setData({
         weekDays,
@@ -197,7 +193,7 @@ Page({
       });
 
       this.applyDay(this.data.selectedDate);
-      this.applyCity(this.data.cityFilter || myCity || (cityOptions[0] && cityOptions[0].name) || '');
+      this.applyCity(this.data.cityFilter || local.myCity || (cityOptions[0] && cityOptions[0].name) || '');
     } catch (err) {
       console.error('[Home] 加载活动失败:', err);
       this.activities = [];
@@ -213,6 +209,8 @@ Page({
         cityFilter: '',
         cityActivities: [],
         cityTotal: 0,
+        cityEmpty: false,
+        otherActivities: [],
         organizers: [],
         bannerStats: {
           activityCount: 0,
@@ -312,41 +310,85 @@ Page({
     this.applyCity(e.currentTarget.dataset.name);
   },
 
-  // 资料里的城市是否对应某个活动城市
-  matchMyCity(cities) {
+  // 用户资料里的城市
+  myCityName() {
     const userCity = (app.globalData.userInfo && app.globalData.userInfo.city) || '';
-    if (!userCity) return '';
-    const target = normalizeCity(userCity);
-    const hit = (cities || []).find(item => normalizeCity(item.name) === target);
-    return hit ? hit.name : '';
+    return String(userCity).trim();
+  },
+
+  // 把自己的城市插到城市列表首位；本地没有活动时也会留一个「本地」入口
+  ensureMyCity(cities) {
+    const myCity = this.myCityName();
+    if (!myCity) return { cities, myCity: '' };
+
+    const target = normalizeCity(myCity);
+    const hit = cities.find(item => normalizeCity(item.name) === target);
+    if (hit) {
+      return {
+        cities: [hit, ...cities.filter(item => item !== hit)],
+        myCity: hit.name
+      };
+    }
+    return {
+      cities: [{ name: myCity, count: 0, local: true }, ...cities],
+      myCity
+    };
   },
 
   // 拿到用户资料后，把自己的城市排到第一位并默认选中
   applyCityPreference() {
     const cities = this.data.cityOptions || [];
     if (!cities.length) return;
-    const myCity = this.matchMyCity(cities);
-    if (!myCity) return;
-    if (cities[0].name !== myCity) {
-      const reordered = cities.filter(item => item.name !== myCity);
-      reordered.unshift(cities.find(item => item.name === myCity));
-      this.setData({ cityOptions: reordered });
-    }
-    this.applyCity(myCity);
+    const local = this.ensureMyCity(cities);
+    if (!local.myCity) return;
+    this.setData({ cityOptions: local.cities });
+    this.applyCity(local.myCity);
   },
 
   applyCity(name) {
     if (!name) {
-      this.setData({ cityActivities: [], cityTotal: 0, cityFilter: '', cityIsMine: false });
+      this.setData({
+        cityActivities: [],
+        cityTotal: 0,
+        cityFilter: '',
+        cityIsMine: false,
+        cityEmpty: false,
+        otherActivities: []
+      });
       return;
     }
-    const matched = (this.activities || []).filter(item => (item.city || item.province) === name);
+
+    const target = normalizeCity(name);
+    const myCity = this.myCityName();
+    const isMine = Boolean(myCity) && normalizeCity(myCity) === target;
+    const matched = (this.activities || [])
+      .filter(item => normalizeCity(item.city || item.province) === target);
+
     this.setData({
       cityFilter: name,
-      cityIsMine: name === this.matchMyCity(this.data.cityOptions),
+      cityIsMine: isMine,
       cityActivities: matched.slice(0, CITY_LIMIT),
-      cityTotal: matched.length
+      cityTotal: matched.length,
+      cityEmpty: isMine && matched.length === 0,
+      otherActivities: isMine && matched.length === 0 ? this.buildOtherActivities(target) : []
     });
+  },
+
+  // 本地没有活动时，补充展示其他地区的活动
+  buildOtherActivities(target) {
+    return (this.activities || [])
+      .filter(item => normalizeCity(item.city || item.province) !== target)
+      .slice()
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .slice(0, CITY_LIMIT)
+      .map(item => ({
+        id: item.id,
+        title: item.title,
+        date: item.date,
+        city: item.city || item.province,
+        location: item.location,
+        left: item.left
+      }));
   },
 
   goDetail(e) {

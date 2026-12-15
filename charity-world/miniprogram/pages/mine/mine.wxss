@@ -40,10 +40,11 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin-bottom: 10rpx;
+  min-width: 0;
 }
 
 .user-name {
+  flex: 1;
   font-size: 34rpx;
   font-weight: 700;
   min-width: 0;
@@ -52,10 +53,8 @@
   text-overflow: ellipsis;
 }
 
-.user-sub { display: flex; align-items: center; gap: 12rpx; }
-
 .level-chip {
-  flex-shrink: 0;
+  flex: none;
   padding: 4rpx 12rpx;
   border-radius: 8rpx;
   font-size: 19rpx;
@@ -67,15 +66,31 @@
   border: 1rpx solid var(--brand-line);
 }
 
-.sub-text { font-size: 22rpx; color: var(--ink-3); }
+/* 用户信息第二行：整行铺开，长文案不换行 */
+.user-meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 20rpx;
+}
 
-.sub-city {
-  padding: 2rpx 10rpx;
+.meta-city {
+  flex: none;
+  padding: 2rpx 12rpx;
   border-radius: 6rpx;
-  font-size: 19rpx;
-  line-height: 1.5;
+  font-size: 20rpx;
+  line-height: 1.6;
   color: var(--ink-2);
   background: rgba(31, 42, 51, 0.05);
+  white-space: nowrap;
+}
+
+.meta-text {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .city-row {

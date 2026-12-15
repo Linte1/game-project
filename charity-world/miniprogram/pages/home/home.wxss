@@ -435,6 +435,34 @@
   margin-bottom: 8rpx;
 }
 
+/* 本地暂无活动 */
+.local-empty {
+  padding: 30rpx;
+  margin-bottom: 16rpx;
+  background: var(--surface-2);
+}
+
+.local-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink-1);
+  margin-bottom: 8rpx;
+}
+
+.local-tip {
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+.other-head {
+  padding: 6rpx 0 14rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1rpx solid var(--line);
+}
+
 /* ===== 主办方 ===== */
 .org-scroll {
   white-space: nowrap;

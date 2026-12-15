@@ -9,15 +9,14 @@
           <view class="user-name">{{userInfo ? (userInfo.nickName || '志愿者') : '未登录'}}</view>
           <view class="level-chip">{{levelName}}</view>
         </view>
-        <view class="user-sub">
-          <block wx:if="{{userInfo}}">
-            <text class="sub-text">已参与 {{stats.checkedInCount}} 次志愿活动</text>
-            <text class="sub-city" wx:if="{{userInfo.city}}">{{userInfo.city}}</text>
-          </block>
-          <text class="sub-text" wx:else>设置资料后同步公益记录</text>
-        </view>
       </view>
       <button class="profile-btn" bindtap="openProfileModal">{{userInfo ? '更新' : '登录'}}</button>
+    </view>
+    <!-- 长文案单独占整行，避免在窄区域里逐字换行 -->
+    <view class="user-meta">
+      <text class="meta-city" wx:if="{{userInfo && userInfo.city}}">{{userInfo.city}}</text>
+      <text class="meta-text" wx:if="{{userInfo}}">已参与 {{stats.checkedInCount}} 次志愿活动</text>
+      <text class="meta-text" wx:else>设置资料后同步公益记录</text>
     </view>
     <view class="user-quote">每一次行动，都让世界多了一点温柔</view>
   </view>
