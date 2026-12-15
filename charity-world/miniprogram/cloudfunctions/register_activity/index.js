@@ -24,6 +24,17 @@ exports.main = async (event = {}) => {
   if (!openid) return { code: 401, msg: '请先登录', data: null };
   if (!activityId) return { code: 400, msg: '缺少活动ID', data: null };
 
+  // 退出登录（清除资料）后不再允许新报名，需先在「我的」重新设置头像昵称
+  try {
+    const userRes = await db.collection('users').doc(openid).get();
+    const profile = userRes.data || {};
+    if (!profile.nickName && !profile.avatarUrl) {
+      return { code: 401, msg: '请先在「我的」设置头像昵称后再报名', data: null };
+    }
+  } catch (err) {
+    return { code: 401, msg: '请先在「我的」设置头像昵称后再报名', data: null };
+  }
+
   const registrationId = `${activityId}_${openid}`;
 
   try {

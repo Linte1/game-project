@@ -97,7 +97,7 @@
       disabled="{{submitting}}"
       bindtap="handleEnroll"
     >
-      {{submitting ? '提交中...' : '立即报名 · 剩 ' + quotaLeft + ' 位'}}
+      {{submitting ? '提交中...' : enrollText}}
     </button>
     <button wx:elif="{{enrolled}}" class="bar-main bar-ghost" bindtap="handleEnroll">
       {{myRegistration.status === 'checked_in' ? '已签到 · 查看记录' : '已报名 · 查看记录'}}

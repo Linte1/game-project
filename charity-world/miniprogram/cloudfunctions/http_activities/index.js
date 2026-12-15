@@ -113,6 +113,7 @@ exports.main = async (event = {}) => {
       }
 
       let myRegistration = null;
+      let userInfo = null;
       const wxContext = cloud.getWXContext() || {};
       const openid = wxContext.OPENID;
       if (openid) {
@@ -124,11 +125,25 @@ exports.main = async (event = {}) => {
         if (registration) {
           myRegistration = { id: registration._id, status: registration.status };
         }
+
+        // 返回当前登录态，供详情页判断是否已设置资料
+        try {
+          const userRes = await db.collection('users').doc(openid).get();
+          const profile = userRes.data || {};
+          if (profile.nickName || profile.avatarUrl) {
+            userInfo = {
+              nickName: profile.nickName || '',
+              avatarUrl: profile.avatarUrl || ''
+            };
+          }
+        } catch (e) {
+          userInfo = null;
+        }
       }
 
       return respond(event, {
         code: 200,
-        data: { activity: toActivityDTO(activity), myRegistration }
+        data: { activity: toActivityDTO(activity), myRegistration, userInfo }
       });
     }
 

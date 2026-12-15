@@ -18,6 +18,8 @@ Page({
     myRegistration: null,
     enrolled: false,
     quotaLeft: 0,
+    needLogin: false,
+    enrollText: '',
     loading: true,
     loadError: '',
     submitting: false
@@ -79,6 +81,9 @@ Page({
       }
 
       const myRegistration = payload.myRegistration || null;
+      const userInfo = payload.userInfo || null;
+      app.globalData.userInfo = userInfo;
+      const needLogin = !userInfo;
       const enrolled = !!myRegistration && (
         myRegistration.status === 'registered' || myRegistration.status === 'checked_in'
       );
@@ -114,7 +119,9 @@ Page({
         },
         myRegistration,
         enrolled,
-        quotaLeft
+        quotaLeft,
+        needLogin,
+        enrollText: needLogin ? '登录后报名' : `立即报名 · 剩 ${quotaLeft} 位`
       });
     } catch (err) {
       const loadError = err.displayMessage || '活动加载失败，请稍后重试';
@@ -212,6 +219,21 @@ Page({
       }
 
       const isFull = /满员|名额已满|名额不足/.test(message);
+      if (result.code === 401) {
+        await this.loadActivity(activity.id);
+        wx.showModal({
+          title: '请先登录',
+          content: message || '报名前请先在「我的」设置头像昵称',
+          confirmText: '去登录',
+          cancelText: '稍后',
+          success: modalRes => {
+            if (modalRes.confirm) {
+              wx.switchTab({ url: '/pages/mine/mine' });
+            }
+          }
+        });
+        return;
+      }
       if (result.code === 409 || isFull) {
         await this.loadActivity(activity.id);
         wx.showToast({
