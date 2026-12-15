@@ -160,20 +160,42 @@ Page({
 
     wx.showModal({
       title: '现场签到',
-      content: '本次签到不读取定位，记录你的主动确认和云端时间。请确认你已到达活动现场。',
+      editable: true,
+      placeholderText: '请输入组织者提供的 6 位签到码',
+      content: '',
+      confirmText: '确认签到',
       success: async res => {
         if (!res.confirm || this.data.submitting) return;
+        const code = String(res.content || '').trim();
+        if (!code) {
+          wx.showToast({ title: '请输入签到码', icon: 'none' });
+          return;
+        }
         this.setData({ submitting: true });
         try {
           const response = await wx.cloud.callFunction({
             name: 'checkin_activity',
-            data: { registrationId }
+            data: { registrationId, code }
           });
           const result = response.result || {};
           if (result.code !== 200) {
             throw new Error(result.msg || '签到失败，请稍后重试');
           }
-          wx.showToast({ title: '签到成功', icon: 'success' });
+          const certificateNo = result.data && result.data.certificateNo;
+          wx.showModal({
+            title: '签到成功',
+            content: certificateNo ? `已生成志愿服务证书\n证书编号：${certificateNo}` : '签到成功',
+            confirmText: certificateNo ? '领取证书' : '知道了',
+            showCancel: !!certificateNo,
+            cancelText: '稍后',
+            success: modalRes => {
+              if (modalRes.confirm && certificateNo) {
+                wx.navigateTo({
+                  url: `/pages/certificate/certificate?registrationId=${encodeURIComponent(registrationId)}`
+                });
+              }
+            }
+          });
           await this.loadData();
         } catch (err) {
           console.error('[Todo] 签到失败:', err);

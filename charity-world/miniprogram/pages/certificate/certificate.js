@@ -67,7 +67,8 @@ Page({
         date: record.date || '',
         time: record.time || '',
         hours,
-        code: `XXH-${dateCode}-${String(record.id).slice(-4).toUpperCase()}`
+        // 优先使用签到核销时固化的编号，保证与云端核验结果一致
+        code: record.certificateNo || `XXH-${dateCode}-${String(record.id).slice(-4).toUpperCase()}`
       };
 
       this.setData({ cert, loading: false, error: '' });
@@ -266,5 +267,20 @@ Page({
 
   goTodo() {
     wx.switchTab({ url: '/pages/todo/todo' });
+  },
+
+  copyCode() {
+    const cert = this.data.cert;
+    if (!cert || !cert.code) return;
+    wx.setClipboardData({
+      data: cert.code,
+      success: () => wx.showToast({ title: '编号已复制', icon: 'none' })
+    });
+  },
+
+  goVerify() {
+    const cert = this.data.cert;
+    const code = cert && cert.code ? encodeURIComponent(cert.code) : '';
+    wx.navigateTo({ url: `/pages/verify/verify?code=${code}` });
   }
 });

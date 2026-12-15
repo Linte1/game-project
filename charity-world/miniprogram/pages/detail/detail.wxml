@@ -1,11 +1,30 @@
-<view class="page" wx:if="{{activity && !loading && !loadError}}">
-  <!-- 活动主卡片 -->
-  <view class="detail-card glass">
-    <view class="detail-header">
+<view class="page detail-page" wx:if="{{activity && !loading && !loadError}}">
+  <!-- 头图 -->
+  <view class="hero">
+    <view class="hero-glow"></view>
+    <view class="hero-glyph">{{activity.glyph}}</view>
+    <view class="hero-top">
       <view class="status-badge {{activity.statusTag}}">{{activity.statusText}}</view>
       <view class="cat-tag">{{activity.category}}</view>
     </view>
-    <view class="detail-title">{{activity.title}}</view>
+    <view class="hero-title">{{activity.title}}</view>
+    <view class="hero-meta">
+      {{activity.organizer}}<text wx:if="{{activity.city}}"> · {{activity.city}}</text>
+    </view>
+    <view class="hero-quota">
+      <view class="hq-text">
+        已报名 <text class="text-accent">{{activity.enrolled}}</text> / {{activity.maxQuota}} 人
+      </view>
+      <view class="hq-percent">{{activity.percent}}%</view>
+    </view>
+    <view class="quota-bar hero-bar">
+      <view class="quota-fill" style="width: {{activity.percent}}%"></view>
+    </view>
+  </view>
+
+  <!-- 活动介绍 -->
+  <view class="intro-card glass">
+    <view class="card-title">活动介绍</view>
     <view class="detail-desc">{{activity.desc}}</view>
   </view>
 
@@ -17,7 +36,7 @@
         <view class="info-label">活动地点</view>
         <view class="info-value">{{activity.location}}</view>
       </view>
-      <view class="info-arrow">›</view>
+      <view class="info-action">导航 ›</view>
     </view>
     <view class="info-row">
       <view class="info-icon">📅</view>
@@ -31,9 +50,8 @@
       <view class="info-content">
         <view class="info-label">招募人数</view>
         <view class="info-value">
-          已报名 <text class="text-accent">{{activity.enrolled}}</text> / {{activity.maxQuota}} 人
-          <text wx:if="{{quotaLeft > 0}}" class="text-accent">（剩 {{quotaLeft}}）</text>
-          <text wx:else class="text-dim">（已满）</text>
+          剩余 <text class="text-accent">{{quotaLeft}}</text> 个名额
+          <text wx:if="{{quotaLeft <= 0}}" class="text-dim">（名额已满）</text>
         </view>
       </view>
     </view>
@@ -48,37 +66,43 @@
       <view class="info-icon">📞</view>
       <view class="info-content">
         <view class="info-label">联系电话</view>
-        <view class="info-value text-accent">{{activity.phone}} · 点击拨打</view>
+        <view class="info-value text-accent">{{activity.phone}}</view>
       </view>
+      <view class="info-action">拨打 ›</view>
     </view>
   </view>
 
   <!-- 须知 -->
   <view class="notice-card glass">
-    <view class="notice-title">⚠️ 参与须知</view>
-    <view class="notice-item">• 请准时到场，活动开始前 15 分钟签到</view>
-    <view class="notice-item">• 穿着舒适的运动服装与鞋子</view>
-    <view class="notice-item">• 活动过程中请注意安全，服从现场安排</view>
-    <view class="notice-item">• 如需取消报名请提前 24 小时，避免浪费名额</view>
+    <view class="card-title">参与须知</view>
+    <view class="notice-item">· 请准时到场，活动开始前 15 分钟签到</view>
+    <view class="notice-item">· 现场签到需向组织者获取 6 位签到码</view>
+    <view class="notice-item">· 穿着舒适的运动服装与鞋子，注意安全</view>
+    <view class="notice-item">· 如需取消报名请提前 24 小时，避免浪费名额</view>
   </view>
 
-  <!-- 底部报名按钮 -->
+  <!-- 底部操作栏 -->
   <view class="bottom-bar">
+    <view class="bar-item" bindtap="openLocation">
+      <view class="bar-icon">🧭</view>
+      <view class="bar-text">导航</view>
+    </view>
+    <button class="bar-item bar-btn" open-type="share">
+      <view class="bar-icon">↗</view>
+      <view class="bar-text">分享</view>
+    </button>
     <button
       wx:if="{{!enrolled && quotaLeft > 0}}"
-      class="btn-primary"
+      class="bar-main"
       disabled="{{submitting}}"
       bindtap="handleEnroll"
     >
-      <text wx:if="{{submitting}}">提交中...</text>
-      <text wx:else>立即报名 · 剩 {{quotaLeft}} 名额</text>
+      {{submitting ? '提交中...' : '立即报名 · 剩 ' + quotaLeft + ' 位'}}
     </button>
-    <button wx:elif="{{enrolled}}" class="btn-ghost" bindtap="handleEnroll">
-      {{myRegistration.status === 'checked_in' ? '✓ 已签到 · 查看记录' : '✓ 已报名 · 查看记录'}}
+    <button wx:elif="{{enrolled}}" class="bar-main bar-ghost" bindtap="handleEnroll">
+      {{myRegistration.status === 'checked_in' ? '已签到 · 查看记录' : '已报名 · 查看记录'}}
     </button>
-    <button wx:else class="btn-ghost disabled" disabled>
-      名额已满
-    </button>
+    <button wx:else class="bar-main bar-disabled" disabled>名额已满</button>
   </view>
 </view>
 

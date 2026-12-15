@@ -28,6 +28,7 @@ Page({
       { key: 'urgent', label: '紧急' }
     ],
     activeFilter: 'all',
+    keyword: '',
     bannerStats: {
       activityCount: 0,
       registrationCount: 0,
@@ -138,9 +139,27 @@ Page({
     this.applyFilter();
   },
 
+  onSearch(e) {
+    this.setData({ keyword: e.detail.value || '' });
+    this.applyFilter();
+  },
+
+  clearSearch() {
+    this.setData({ keyword: '' });
+    this.applyFilter();
+  },
+
   applyFilter() {
-    const { activities, activeFilter } = this.data;
+    const { activities, activeFilter, keyword } = this.data;
+    const text = String(keyword || '').trim().toLowerCase();
     const filtered = activities.filter(item => {
+      if (text) {
+        const haystack = [item.title, item.location, item.category, item.organizer]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (haystack.indexOf(text) < 0) return false;
+      }
       if (activeFilter === 'all') return true;
       if (activeFilter === 'urgent') return item.urgent || item.left <= 3;
       if (activeFilter === 'weekend') {

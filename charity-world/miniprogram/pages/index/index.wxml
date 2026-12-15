@@ -55,6 +55,20 @@
     <view class="speak-title">公益活动</view>
     <view class="list-count" wx:if="{{!loading}}">{{filtered.length}} 场</view>
   </view>
+  <!-- 搜索 -->
+  <view class="search-box glass">
+    <view class="search-icon">🔍</view>
+    <input
+      class="search-field"
+      value="{{keyword}}"
+      placeholder="搜索活动名称、地点或主办方"
+      placeholder-class="search-ph"
+      confirm-type="search"
+      bindinput="onSearch"
+    />
+    <view class="search-clear" wx:if="{{keyword}}" bindtap="clearSearch">✕</view>
+  </view>
+
   <scroll-view scroll-x class="filter-bar" enhanced show-scrollbar="{{false}}">
     <view
       wx:for="{{filters}}"

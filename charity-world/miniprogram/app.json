@@ -6,7 +6,8 @@
     "pages/detail/detail",
     "pages/certificate/certificate",
     "pages/news/news",
-    "pages/article/article"
+    "pages/article/article",
+    "pages/verify/verify"
   ],
   "window": {
     "backgroundTextStyle": "light",
@@ -23,15 +24,21 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "公益活动"
+        "text": "公益活动",
+        "iconPath": "images/tab/activity.png",
+        "selectedIconPath": "images/tab/activity-on.png"
       },
       {
         "pagePath": "pages/todo/todo",
-        "text": "待办"
+        "text": "待办",
+        "iconPath": "images/tab/todo.png",
+        "selectedIconPath": "images/tab/todo-on.png"
       },
       {
         "pagePath": "pages/mine/mine",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "images/tab/mine.png",
+        "selectedIconPath": "images/tab/mine-on.png"
       }
     ]
   },

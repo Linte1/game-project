@@ -188,3 +188,53 @@
   font-size: 26rpx;
   line-height: 1.5;
 }
+
+/* ===== 志愿足迹 ===== */
+.foot-card {
+  padding: 28rpx 32rpx 14rpx;
+  margin-top: 24rpx;
+}
+
+.foot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8rpx;
+}
+
+.foot-head-title { font-size: 28rpx; font-weight: 700; letter-spacing: 1rpx; }
+.foot-more { font-size: 22rpx; color: #ffd166; }
+
+.foot-item {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.06);
+}
+.foot-item:last-child { border-bottom: none; }
+
+.foot-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.3);
+}
+.foot-dot.ok { background: #06d6a0; box-shadow: 0 0 12rpx rgba(6, 214, 160, 0.6); }
+.foot-dot.wait { background: #ffd166; box-shadow: 0 0 12rpx rgba(255, 209, 102, 0.55); }
+.foot-dot.off { background: rgba(255, 255, 255, 0.22); }
+
+.foot-main { flex: 1; min-width: 0; }
+
+.foot-name {
+  font-size: 26rpx;
+  margin-bottom: 4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot-line { font-size: 21rpx; color: rgba(255, 255, 255, 0.4); }
+
+.foot-arrow { font-size: 30rpx; color: rgba(255, 255, 255, 0.2); }

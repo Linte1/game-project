@@ -1,5 +1,17 @@
 // pages/detail/detail.js
 const app = getApp();
+const config = require('../../utils/config.js');
+
+const CATEGORY_GLYPH = {
+  环保: '🌿',
+  敬老: '🧡',
+  助老: '🧡',
+  助学: '📚',
+  助残: '🤝',
+  社区服务: '🏘️',
+  义诊: '🩺',
+  文化: '🎭'
+};
 
 Page({
   data: {
@@ -13,6 +25,11 @@ Page({
   },
 
   onLoad(options) {
+    wx.showShareMenu({
+      withShareTicket: true,
+      menus: ['shareAppMessage', 'shareTimeline']
+    });
+
     const id = options && options.id;
     this.activityId = id;
     if (!id) {
@@ -91,6 +108,8 @@ Page({
           enrolled: enrolledCount,
           maxQuota,
           left: quotaLeft,
+          percent: maxQuota > 0 ? Math.min(100, Math.round((enrolledCount / maxQuota) * 100)) : 0,
+          glyph: CATEGORY_GLYPH[activity.category] || '🌱',
           statusTag,
           statusText
         },
@@ -161,6 +180,9 @@ Page({
       wx.showToast({ title: '云开发能力不可用，请使用支持云开发的微信环境', icon: 'none' });
       return;
     }
+
+    // 订阅消息必须在点击事件内同步发起，用户拒绝不影响报名
+    this.requestReminder();
 
     this.setData({ submitting: true });
     try {
@@ -240,6 +262,20 @@ Page({
       return;
     }
     wx.makePhoneCall({ phoneNumber: phone, fail: () => {} });
+  },
+
+  requestReminder() {
+    const templateId = config.subscribe && config.subscribe.activityReminder;
+    if (!templateId || !wx.requestSubscribeMessage) return;
+    wx.requestSubscribeMessage({
+      tmplIds: [templateId],
+      success: res => {
+        console.log('[Detail] 订阅消息结果:', res[templateId]);
+      },
+      fail: err => {
+        console.warn('[Detail] 订阅消息失败:', err);
+      }
+    });
   },
 
   onShareAppMessage() {

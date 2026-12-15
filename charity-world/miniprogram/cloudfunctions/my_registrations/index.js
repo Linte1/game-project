@@ -57,6 +57,8 @@ exports.main = async () => {
         location: typeof location.address === 'string' ? location.address : '',
         status: record.status,
         activityAvailable,
+        certificateNo: record.certificateNo || '',
+        checkinMethod: record.checkinMethod || '',
         registeredAt: record.registeredAt || record.createdAt || null,
         checkinAt: record.checkinAt || null,
         cancelledAt: record.cancelledAt || null

@@ -1,0 +1,9 @@
+{
+  "name": "verify_certificate",
+  "version": "1.0.0",
+  "description": "证书真伪核验",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

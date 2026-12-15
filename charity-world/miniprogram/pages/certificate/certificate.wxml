@@ -18,6 +18,17 @@
 
     <view class="cert-note">证书由云端签到记录生成，可作为志愿服务证明</view>
 
+    <view class="cert-code-card glass">
+      <view class="cc-main">
+        <view class="cc-label">证书编号</view>
+        <view class="cc-value">{{cert.code}}</view>
+      </view>
+      <view class="cc-actions">
+        <view class="cc-btn" bindtap="copyCode">复制</view>
+        <view class="cc-btn accent" bindtap="goVerify">核验 ›</view>
+      </view>
+    </view>
+
     <view class="cert-actions">
       <button class="btn-ghost" bindtap="goTodo">返回待办</button>
       <button class="btn-primary" bindtap="saveCertificate" disabled="{{saving}}">

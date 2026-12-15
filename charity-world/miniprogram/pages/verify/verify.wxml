@@ -1,0 +1,67 @@
+<view class="page">
+  <view class="head-card glass">
+    <view class="head-icon">🛡️</view>
+    <view class="head-title">志愿服务证书核验</view>
+    <view class="head-sub">输入证书上的编号，查询该证书是否由星心汇真实签发</view>
+  </view>
+
+  <view class="search-card glass">
+    <input
+      class="search-input"
+      value="{{code}}"
+      placeholder="例如 XXH-20261225-A1B2"
+      placeholder-class="search-ph"
+      maxlength="24"
+      confirm-type="search"
+      bindinput="onInput"
+      bindconfirm="doVerify"
+    />
+    <button class="search-btn" bindtap="doVerify" disabled="{{loading}}">
+      {{loading ? '核验中' : '核验'}}
+    </button>
+  </view>
+
+  <view class="result-card glass valid" wx:if="{{result && result.valid}}">
+    <view class="result-head">
+      <view class="result-badge">✓ 证书真实有效</view>
+      <view class="result-code">{{result.certificateNo}}</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">持证人</view>
+      <view class="r-value">{{result.holder}}</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">参与活动</view>
+      <view class="r-value">{{result.activityTitle}}</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">活动时间</view>
+      <view class="r-value">{{result.date}} {{result.time}}</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">服务时长</view>
+      <view class="r-value text-accent">{{result.hours}} 小时</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">签发机构</view>
+      <view class="r-value">{{result.organizer}} · 星心汇</view>
+    </view>
+    <view class="result-row">
+      <view class="r-label">核销方式</view>
+      <view class="r-value">{{result.checkinMethod}}</view>
+    </view>
+    <view class="result-foot">该记录来自云端签到数据，未通过签到码核销的记录不会生成证书编号</view>
+  </view>
+
+  <view class="result-card glass invalid" wx:elif="{{result && !result.valid}}">
+    <view class="result-badge bad">✕ 未查询到该证书</view>
+    <view class="result-tip">请确认编号是否完整复制，注意区分数字 0 与字母 O。</view>
+  </view>
+
+  <view class="tips-card glass">
+    <view class="tips-title">核验说明</view>
+    <view class="tips-item">· 证书编号在完成现场签到后自动生成，格式为 XXH-日期-后4位</view>
+    <view class="tips-item">· 编号唯一且与报名记录一一对应，无法伪造</view>
+    <view class="tips-item">· 核验结果仅展示脱敏信息，用于证明参与真实性</view>
+  </view>
+</view>

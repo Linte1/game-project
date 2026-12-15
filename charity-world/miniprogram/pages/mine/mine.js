@@ -44,6 +44,7 @@ Page({
     savingProfile: false,
     stats: normalizeStats(),
     registrations: [],
+    footprints: [],
     hours: 0,
     levelName: LEVELS[0].name,
     loading: true,
@@ -91,8 +92,24 @@ Page({
       const hours = registrations.reduce((sum, item) => {
         return item.status === 'checked_in' ? sum + calcHours(item.time) : sum;
       }, 0);
+      const footprints = registrations
+        .slice()
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+        .slice(0, 3)
+        .map(item => ({
+          id: item.id,
+          activityTitle: item.activityTitle,
+          date: item.date || '',
+          statusText: item.status === 'checked_in'
+            ? '已签到'
+            : (item.status === 'cancelled' ? '已取消' : '已报名'),
+          statusClass: item.status === 'checked_in'
+            ? 'ok'
+            : (item.status === 'cancelled' ? 'off' : 'wait')
+        }));
       this.setData({
         registrations,
+        footprints,
         stats: normalizeStats(payload.stats),
         hours: Math.round(hours * 10) / 10,
         levelName: buildLevelName(hours),
@@ -106,6 +123,7 @@ Page({
       console.error('[Mine] 加载报名记录失败:', err);
       this.setData({
         registrations: [],
+        footprints: [],
         stats: normalizeStats(),
         loadError
       });
@@ -243,15 +261,23 @@ Page({
 
     wx.showModal({
       title: '现场签到',
-      content: '本次签到不读取定位，记录你的主动确认和云端时间。请确认你已到达活动现场。',
+      editable: true,
+      placeholderText: '请输入组织者提供的 6 位签到码',
+      content: '',
+      confirmText: '确认签到',
       success: async res => {
         if (!res.confirm || this.data.submitting) return;
+        const code = String(res.content || '').trim();
+        if (!code) {
+          wx.showToast({ title: '请输入签到码', icon: 'none' });
+          return;
+        }
 
         this.setData({ submitting: true });
         try {
           const response = await wx.cloud.callFunction({
             name: 'checkin_activity',
-            data: { registrationId }
+            data: { registrationId, code }
           });
           const result = response.result || {};
           if (result.code !== 200) {
@@ -341,6 +367,10 @@ Page({
 
   goNews() {
     wx.navigateTo({ url: '/pages/news/news' });
+  },
+
+  goVerify() {
+    wx.navigateTo({ url: '/pages/verify/verify' });
   },
 
   openSettings() {

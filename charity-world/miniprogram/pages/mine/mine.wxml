@@ -45,6 +45,28 @@
     <button class="btn-primary retry-btn" bindtap="loadMyData">重新加载</button>
   </view>
 
+  <!-- 我的足迹 -->
+  <view class="foot-card glass" wx:if="{{footprints.length > 0}}">
+    <view class="foot-head">
+      <view class="foot-head-title">我的志愿足迹</view>
+      <view class="foot-more" bindtap="goTodo">全部 ›</view>
+    </view>
+    <view
+      class="foot-item"
+      wx:for="{{footprints}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="goActivity"
+    >
+      <view class="foot-dot {{item.statusClass}}"></view>
+      <view class="foot-main">
+        <view class="foot-name">{{item.activityTitle}}</view>
+        <view class="foot-line">{{item.date || '时间待定'}} · {{item.statusText}}</view>
+      </view>
+      <view class="foot-arrow">›</view>
+    </view>
+  </view>
+
   <!-- 功能入口 -->
   <view class="menu-card glass">
     <view class="menu-item" bindtap="goTodo">
@@ -60,6 +82,14 @@
       <view class="menu-main">
         <view class="menu-label">公益资讯</view>
         <view class="menu-desc">志愿知识与公益故事</view>
+      </view>
+      <view class="menu-arrow">›</view>
+    </view>
+    <view class="menu-item" bindtap="goVerify">
+      <view class="menu-icon">🛡️</view>
+      <view class="menu-main">
+        <view class="menu-label">证书核验</view>
+        <view class="menu-desc">输入编号查询证书真伪</view>
       </view>
       <view class="menu-arrow">›</view>
     </view>
