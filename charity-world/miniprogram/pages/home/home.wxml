@@ -1,36 +1,84 @@
 <view class="page">
-  <!-- 顶部问候 -->
-  <view class="hero glass">
-    <view class="hero-top">
-      <view class="hero-badge"><view class="glow-dot"></view>星心汇 · 公益</view>
-      <view class="hero-date">{{todayText}}</view>
-    </view>
-    <view class="hero-title">今天有空，就去做件小事</view>
-    <view class="hero-sub">附近的活动、你的公益时长，都在这一页</view>
-  </view>
-
   <!-- 数据看板 -->
   <view class="board glass">
-    <view class="board-item">
-      <view class="board-num">{{bannerStats.activityCount}}</view>
-      <view class="board-label">在招活动</view>
+    <view class="board-head">
+      <view class="board-badge"><view class="glow-dot"></view>星心汇 · 公益</view>
+      <view class="board-date">{{todayText}}</view>
     </view>
-    <view class="board-line"></view>
-    <view class="board-item">
-      <view class="board-num">{{bannerStats.registrationCount}}</view>
-      <view class="board-label">累计报名</view>
-    </view>
-    <view class="board-line"></view>
-    <view class="board-item">
-      <view class="board-num">{{bannerStats.remainingQuota}}</view>
-      <view class="board-label">剩余名额</view>
-    </view>
-    <view class="board-line"></view>
-    <view class="board-item">
-      <view class="board-num">{{bannerStats.cityCount}}</view>
-      <view class="board-label">覆盖城市</view>
+    <view class="board-row">
+      <view class="board-item">
+        <view class="board-num">{{bannerStats.activityCount}}</view>
+        <view class="board-label">在招活动</view>
+      </view>
+      <view class="board-line"></view>
+      <view class="board-item">
+        <view class="board-num">{{bannerStats.registrationCount}}</view>
+        <view class="board-label">累计报名</view>
+      </view>
+      <view class="board-line"></view>
+      <view class="board-item">
+        <view class="board-num">{{bannerStats.remainingQuota}}</view>
+        <view class="board-label">剩余名额</view>
+      </view>
+      <view class="board-line"></view>
+      <view class="board-item">
+        <view class="board-num">{{bannerStats.cityCount}}</view>
+        <view class="board-label">覆盖城市</view>
+      </view>
     </view>
   </view>
+
+  <!-- 紧急提醒 -->
+  <view class="urgent" wx:if="{{urgent}}" data-id="{{urgent.id}}" bindtap="goDetail">
+    <view class="urgent-tag">名额紧张</view>
+    <view class="urgent-main">
+      <view class="urgent-title">{{urgent.title}}</view>
+      <view class="urgent-meta">{{urgent.label}}</view>
+    </view>
+    <view class="urgent-arrow">›</view>
+  </view>
+
+  <!-- 分类快捷入口 -->
+  <view class="cat-card glass" wx:if="{{categories.length > 0}}">
+    <view class="cat-head">
+      <view class="block-title">按类型找</view>
+      <view class="cat-hint">共 {{categories.length}} 类</view>
+    </view>
+    <view class="cat-grid">
+      <view
+        class="cat-cell"
+        wx:for="{{categories}}"
+        wx:key="name"
+        data-name="{{item.name}}"
+        bindtap="goCategory"
+      >
+        <view class="cat-name">{{item.name}}</view>
+        <view class="cat-count">{{item.count}} 场</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 本周热门 -->
+  <block wx:if="{{hotActivities.length > 0}}">
+    <view class="section-head">
+      <view class="section-title">本周热门</view>
+      <view class="section-sub">按报名人数</view>
+    </view>
+    <scroll-view scroll-x class="hot-scroll" enhanced show-scrollbar="{{false}}">
+      <view
+        class="hot-card glass"
+        wx:for="{{hotActivities}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="hot-rank">{{item.rank}}</view>
+        <view class="hot-name">{{item.title}}</view>
+        <view class="hot-meta">{{item.date}} · {{item.city || item.province || '线上'}}</view>
+        <view class="hot-foot">{{item.enrolled}} 人已报名</view>
+      </view>
+    </scroll-view>
+  </block>
 
   <!-- 近期日程 -->
   <view class="cal-card glass">
@@ -88,6 +136,80 @@
       <view class="day-empty-text">这一天暂无活动</view>
       <view class="day-empty-tip">换个日期看看，或去公益活动页挑一场</view>
     </view>
+  </view>
+
+  <!-- 城市活动 -->
+  <block wx:if="{{cityOptions.length > 0}}">
+    <view class="section-head">
+      <view class="section-title">按城市逛</view>
+      <view class="section-sub">{{cityTotal}} 场在 {{cityFilter}}</view>
+    </view>
+    <scroll-view scroll-x class="city-bar" enhanced show-scrollbar="{{false}}">
+      <view
+        class="city-chip {{cityFilter === item.name ? 'active' : ''}}"
+        wx:for="{{cityOptions}}"
+        wx:key="name"
+        data-name="{{item.name}}"
+        bindtap="tapCity"
+      >{{item.name}} · {{item.count}}</view>
+    </scroll-view>
+
+    <view class="city-card glass" wx:if="{{cityActivities.length > 0}}">
+      <view
+        class="day-item"
+        wx:for="{{cityActivities}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="day-time">{{item.date}}</view>
+        <view class="day-main">
+          <view class="day-name">{{item.title}}</view>
+          <view class="day-meta">{{item.location}}</view>
+        </view>
+        <view class="day-quota {{item.left <= 0 ? 'full' : ''}}">
+          {{item.left <= 0 ? '已满' : '剩 ' + item.left}}
+        </view>
+      </view>
+      <view class="day-more" bindtap="goActivities">去公益活动看全部 ›</view>
+    </view>
+  </block>
+
+  <!-- 主办方 -->
+  <block wx:if="{{organizers.length > 0}}">
+    <view class="section-head">
+      <view class="section-title">主办方</view>
+      <view class="section-sub">{{organizers.length}} 家机构</view>
+    </view>
+    <scroll-view scroll-x class="org-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="org-card glass" wx:for="{{organizers}}" wx:key="name">
+        <view class="org-avatar">{{item.initial}}</view>
+        <view class="org-name">{{item.name}}</view>
+        <view class="org-count">已发布 {{item.count}} 场</view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <!-- 我的动态 -->
+  <view class="mine-card glass" wx:if="{{myLogged}}">
+    <view class="mine-head">
+      <view class="block-title">我的动态</view>
+      <view class="mine-more" bindtap="goTodo">全部 ›</view>
+    </view>
+    <view
+      class="mine-item"
+      wx:for="{{myRecent}}"
+      wx:key="id"
+      bindtap="goTodo"
+    >
+      <view class="mine-dot {{item.statusClass}}"></view>
+      <view class="mine-main">
+        <view class="mine-name">{{item.title}}</view>
+        <view class="mine-meta">{{item.date}}</view>
+      </view>
+      <view class="mine-status">{{item.statusText}}</view>
+    </view>
+    <view class="mine-empty" wx:if="{{myRecent.length === 0}}">还没有报名记录，挑一场活动试试</view>
   </view>
 
   <!-- 公益地图入口 -->

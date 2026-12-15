@@ -21,6 +21,12 @@ Page({
   },
 
   onShow() {
+    // 首页分类入口跳转过来时，接收待应用的分类筛选
+    const pending = app.globalData.pendingCategory;
+    if (pending) {
+      app.globalData.pendingCategory = '';
+      this.pendingCategory = pending;
+    }
     if (!this.data.loading) {
       this.loadActivities();
     }
@@ -84,6 +90,13 @@ Page({
       ];
 
       this.setData({ activities, filters });
+
+      const pending = this.pendingCategory;
+      if (pending) {
+        this.pendingCategory = '';
+        const key = `cat_${pending}`;
+        this.setData({ activeFilter: filters.some(item => item.key === key) ? key : 'all' });
+      }
       this.applyFilter();
     } catch (err) {
       const loadError = err.displayMessage || '活动加载失败，请稍后重试';

@@ -3,6 +3,15 @@ const app = getApp();
 
 const WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
 const DAY_LIMIT = 4;
+const HOT_LIMIT = 3;
+const CITY_LIMIT = 3;
+const CATEGORY_LIMIT = 8;
+const ORGANIZER_LIMIT = 5;
+const STATUS_TEXT = {
+  registered: '待参加',
+  checked_in: '已签到',
+  cancelled: '已取消'
+};
 
 function pad(n) {
   return n < 10 ? `0${n}` : `${n}`;
@@ -41,6 +50,29 @@ function buildWeekDays() {
   return days;
 }
 
+// 距今天数：负数表示已过
+function daysFromToday(dateText) {
+  const date = new Date(String(dateText || '').replace(/-/g, '/'));
+  if (Number.isNaN(date.getTime())) return NaN;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+// 同名计数器 -> 按数量倒序的数组
+function countBy(list, pick) {
+  const map = new Map();
+  list.forEach(item => {
+    const key = pick(item);
+    if (!key) return;
+    map.set(key, (map.get(key) || 0) + 1);
+  });
+  return [...map.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
 Page({
   data: {
     todayText: formatToday(),
@@ -57,16 +89,28 @@ Page({
       registrationCount: 0,
       remainingQuota: 0,
       cityCount: 0
-    }
+    },
+    urgent: null,
+    categories: [],
+    hotActivities: [],
+    cityOptions: [],
+    cityFilter: '',
+    cityActivities: [],
+    cityTotal: 0,
+    organizers: [],
+    myLogged: false,
+    myRecent: []
   },
 
   onLoad() {
     this.loadActivities();
+    this.loadMine();
   },
 
   onShow() {
     if (!this.data.loading) {
       this.loadActivities();
+      this.loadMine();
     }
   },
 
@@ -92,6 +136,7 @@ Page({
           id: item.id,
           title: item.title,
           category: item.category,
+          organizer: item.organizer,
           date: item.date,
           time: item.time,
           location: item.location,
@@ -108,16 +153,14 @@ Page({
       this.activities = activities;
 
       const stats = payload.stats || {};
-      const citySet = new Set();
-      activities.forEach(item => {
-        const city = [item.province, item.city].filter(Boolean).join('-');
-        if (city) citySet.add(city);
-      });
-
       const weekDays = buildWeekDays().map(day => ({
         ...day,
         has: activities.some(item => item.date === day.date)
       }));
+
+      // 城市聚合：按市优先，没有市则用省
+      const allCities = countBy(activities, item => item.city || item.province);
+      const cityOptions = allCities.slice(0, 5);
 
       this.setData({
         weekDays,
@@ -125,10 +168,23 @@ Page({
           activityCount: Number(stats.activityCount) || 0,
           registrationCount: Number(stats.registrationCount) || 0,
           remainingQuota: Number(stats.remainingQuota) || 0,
-          cityCount: citySet.size
-        }
+          cityCount: allCities.length
+        },
+        urgent: this.buildUrgent(activities),
+        categories: countBy(activities, item => item.category).slice(0, CATEGORY_LIMIT),
+        hotActivities: activities
+          .slice()
+          .sort((a, b) => b.enrolled - a.enrolled)
+          .slice(0, HOT_LIMIT)
+          .map((item, index) => ({ ...item, rank: pad(index + 1) })),
+        cityOptions,
+        organizers: countBy(activities, item => item.organizer)
+          .slice(0, ORGANIZER_LIMIT)
+          .map(item => ({ ...item, initial: item.name.slice(0, 1) }))
       });
+
       this.applyDay(this.data.selectedDate);
+      this.applyCity(this.data.cityFilter || (cityOptions[0] && cityOptions[0].name) || '');
     } catch (err) {
       console.error('[Home] 加载活动失败:', err);
       this.activities = [];
@@ -137,6 +193,14 @@ Page({
         dayActivities: [],
         dayTotal: 0,
         dayMore: 0,
+        urgent: null,
+        categories: [],
+        hotActivities: [],
+        cityOptions: [],
+        cityFilter: '',
+        cityActivities: [],
+        cityTotal: 0,
+        organizers: [],
         bannerStats: {
           activityCount: 0,
           registrationCount: 0,
@@ -146,6 +210,69 @@ Page({
       });
     } finally {
       this.setData({ loading: false });
+    }
+  },
+
+  // 紧急提醒：名额紧张或 3 天内开始，取最紧急的一条
+  buildUrgent(activities) {
+    const candidates = activities
+      .filter(item => {
+        if (item.left <= 0) return false;
+        const days = daysFromToday(item.date);
+        return item.left <= 3 || (days >= 0 && days <= 3);
+      })
+      .map(item => ({ item, days: daysFromToday(item.date) }))
+      .sort((a, b) => {
+        const da = Number.isNaN(a.days) ? 99 : a.days;
+        const db = Number.isNaN(b.days) ? 99 : b.days;
+        return (da - db) || (a.item.left - b.item.left);
+      });
+
+    if (!candidates.length) return null;
+
+    const { item, days } = candidates[0];
+    const dayText = Number.isNaN(days)
+      ? item.date
+      : (days === 0 ? '今天开始' : (days === 1 ? '明天开始' : `${days} 天后开始`));
+    return {
+      id: item.id,
+      title: item.title,
+      left: item.left,
+      label: `${dayText} · 仅剩 ${item.left} 个名额`
+    };
+  },
+
+  // 我的动态：登录态静默加载，失败不影响首页
+  async loadMine() {
+    if (!app.globalData.cloudAvailable || !wx.cloud) return;
+    try {
+      const res = await wx.cloud.callFunction({ name: 'my_registrations', data: {} });
+      const result = res.result;
+      if (!result || result.code !== 200) return;
+
+      const payload = result.data || {};
+      if (!payload.userInfo) {
+        this.setData({ myLogged: false, myRecent: [] });
+        return;
+      }
+
+      const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
+      const myRecent = registrations
+        .slice()
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+        .slice(0, 2)
+        .map(item => ({
+          id: item.id,
+          title: item.activityTitle,
+          date: item.date || '时间待定',
+          statusText: STATUS_TEXT[item.status] || '已报名',
+          statusClass: item.status === 'checked_in'
+            ? 'ok'
+            : (item.status === 'cancelled' ? 'off' : 'wait')
+        }));
+      this.setData({ myLogged: true, myRecent });
+    } catch (err) {
+      console.error('[Home] 加载我的动态失败:', err);
     }
   },
 
@@ -165,14 +292,43 @@ Page({
     });
   },
 
+  tapCity(e) {
+    this.applyCity(e.currentTarget.dataset.name);
+  },
+
+  applyCity(name) {
+    if (!name) {
+      this.setData({ cityActivities: [], cityTotal: 0, cityFilter: '' });
+      return;
+    }
+    const matched = (this.activities || []).filter(item => (item.city || item.province) === name);
+    this.setData({
+      cityFilter: name,
+      cityActivities: matched.slice(0, CITY_LIMIT),
+      cityTotal: matched.length
+    });
+  },
+
   goDetail(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
     wx.navigateTo({ url: `/pages/detail/detail?id=${id}` });
   },
 
+  // 分类入口：把分类带到公益活动页并应用筛选
+  goCategory(e) {
+    const name = e.currentTarget.dataset.name;
+    if (!name) return;
+    app.globalData.pendingCategory = name;
+    wx.switchTab({ url: '/pages/index/index' });
+  },
+
   goActivities() {
     wx.switchTab({ url: '/pages/index/index' });
+  },
+
+  goTodo() {
+    wx.switchTab({ url: '/pages/todo/todo' });
   },
 
   // 官网无备案，只能复制链接在浏览器打开
@@ -186,6 +342,7 @@ Page({
   async onPullDownRefresh() {
     try {
       await this.loadActivities();
+      await this.loadMine();
     } finally {
       wx.stopPullDownRefresh();
     }
