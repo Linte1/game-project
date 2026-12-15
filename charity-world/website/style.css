@@ -432,8 +432,48 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .footer-links a:hover { color: var(--fg-0); }
 .footer-copy { font-size: 12px; color: var(--fg-3); }
 
+/* ============== 手机横屏适配 ============== */
+@media (orientation: landscape) and (max-height: 560px) {
+  #topbar {
+    top: 8px; left: 10px; right: 10px;
+    padding: 8px 14px; gap: 12px; border-radius: 14px;
+  }
+  .brand-tag { display: none; }
+  .nav-links { display: none; }
+  .nav-stats { gap: 14px; }
+  .stat-num { font-size: 13px; }
+  .stat-label { font-size: 9px; }
+
+  #globe-section { padding-top: 72px; }
+  .globe-overlay { padding: 10px 12px 0; }
+  .globe-card { padding: 16px 18px; max-width: 340px; }
+  .globe-card.is-collapsed { max-width: 140px; padding: 8px 12px; }
+  .gc-title h2 { font-size: 18px; }
+  .gc-desc { display: none; }
+  .gc-legend { gap: 12px; margin-top: 4px; }
+  .gc-regions { margin-top: 12px; padding-top: 12px; }
+
+  #region-panel {
+    top: 66px; right: 12px;
+    width: 320px; max-height: calc(100vh - 78px);
+    padding: 18px;
+  }
+  #region-panel h3 { font-size: 17px; }
+  .region-stats { padding: 10px 0; margin-bottom: 12px; gap: 18px; }
+  .region-stat b { font-size: 16px; }
+  .region-list { gap: 10px; }
+  .region-item { padding: 12px 14px; }
+  .region-item h4 { font-size: 13px; margin-bottom: 6px; }
+
+  #scroll-hint { bottom: 8px; padding: 6px 14px; font-size: 11px; }
+
+  #activities-section { padding: 64px 16px 40px; }
+  .section-head { margin-bottom: 24px; }
+  .section-head h2 { font-size: 20px; }
+}
+
 /* ============== 响应式 ============== */
-@media (max-width: 768px) {
+@media (max-width: 768px) and (orientation: portrait) {
   #topbar { padding: 10px 16px; gap: 12px; top: 12px; left: 12px; right: 12px; }
   .nav-links { display: none; }
   .nav-stats { gap: 12px; }

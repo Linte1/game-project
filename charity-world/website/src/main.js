@@ -688,7 +688,7 @@ function createGlobe() {
       const dx = e.clientX - prevMouse.x;
       const dy = e.clientY - prevMouse.y;
       targetRotY += dx * 0.005;
-      targetRotX -= dy * 0.005;
+      targetRotX += dy * 0.005;
       targetRotX = Math.max(-Math.PI/3, Math.min(Math.PI/3, targetRotX));
       prevMouse.x = e.clientX;
       prevMouse.y = e.clientY;
@@ -1193,8 +1193,8 @@ window.addEventListener('load', async () => {
     try {
       setupNav();
       setupRegionPanel();
-      // 手机端默认收起介绍卡，让地球完整露出
-      if (window.innerWidth <= 768) {
+      // 手机（含横屏小高度）默认收起介绍卡，让地球完整露出
+      if (window.innerWidth <= 768 || window.innerHeight <= 520) {
         document.querySelector('.globe-card')?.classList.add('is-collapsed');
       }
     } catch (error) {
