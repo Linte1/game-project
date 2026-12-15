@@ -237,7 +237,7 @@ Page({
     wx.showModal({
       title: '取消报名',
       content: '取消后名额将释放给其他志愿者，确定取消吗？',
-      confirmColor: '#ef476f',
+      confirmColor: '#C0554F',
       success: async res => {
         if (!res.confirm || this.data.submitting) return;
         this.setData({ submitting: true });

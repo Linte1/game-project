@@ -5,21 +5,19 @@
     "pages/mine/mine",
     "pages/detail/detail",
     "pages/certificate/certificate",
-    "pages/news/news",
-    "pages/article/article",
     "pages/verify/verify"
   ],
   "window": {
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#0a0e1a",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#FAF7F2",
     "navigationBarTitleText": "星心汇",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#0a0e1a"
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FAF7F2"
   },
   "tabBar": {
-    "color": "#8a8f99",
-    "selectedColor": "#e0c27e",
-    "backgroundColor": "#141519",
+    "color": "#8B959E",
+    "selectedColor": "#C9762E",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
       {

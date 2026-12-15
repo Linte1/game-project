@@ -96,123 +96,112 @@ Page({
       canvas.height = H * scale;
       ctx.scale(scale, scale);
 
-      // 背景
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#0b1020');
-      bg.addColorStop(0.55, '#111b31');
-      bg.addColorStop(1, '#0a0e1a');
-      ctx.fillStyle = bg;
+      // 纸面底色
+      ctx.fillStyle = '#fffdf7';
       ctx.fillRect(0, 0, W, H);
 
-      // 光晕
-      const glow = ctx.createRadialGradient(W * 0.82, 90, 20, W * 0.82, 90, 320);
-      glow.addColorStop(0, 'rgba(255, 209, 102, 0.22)');
-      glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-
-      // 金色外框
-      ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
+      // 陶土橙外框
+      ctx.strokeStyle = 'rgba(201, 118, 46, 0.55)';
       ctx.lineWidth = 3;
       roundRect(ctx, 28, 28, W - 56, H - 56, 24);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 209, 102, 0.22)';
+      ctx.strokeStyle = 'rgba(201, 118, 46, 0.18)';
       ctx.lineWidth = 1;
       roundRect(ctx, 42, 42, W - 84, H - 84, 18);
       ctx.stroke();
 
       // 顶部标识
-      ctx.fillStyle = 'rgba(255, 209, 102, 0.9)';
+      ctx.fillStyle = '#2f7a5f';
       ctx.beginPath();
       ctx.arc(W / 2, 108, 26, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#0a0e1a';
+      ctx.fillStyle = '#fffdf7';
       ctx.font = 'bold 24px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('星', W / 2, 109);
 
       // 标题
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#1f2a33';
       ctx.font = 'bold 46px sans-serif';
       ctx.fillText('志愿服务证书', W / 2, 186);
 
-      ctx.fillStyle = 'rgba(255, 209, 102, 0.72)';
+      ctx.fillStyle = 'rgba(47, 122, 95, 0.72)';
       ctx.font = '16px sans-serif';
       ctx.fillText('VOLUNTEER SERVICE CERTIFICATE', W / 2, 222);
 
       // 分隔线
       const line = ctx.createLinearGradient(120, 0, W - 120, 0);
-      line.addColorStop(0, 'rgba(255, 209, 102, 0)');
-      line.addColorStop(0.5, 'rgba(255, 209, 102, 0.75)');
-      line.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      line.addColorStop(0, 'rgba(201, 118, 46, 0)');
+      line.addColorStop(0.5, 'rgba(201, 118, 46, 0.55)');
+      line.addColorStop(1, 'rgba(201, 118, 46, 0)');
       ctx.fillStyle = line;
       ctx.fillRect(120, 254, W - 240, 1.5);
 
       // 姓名
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.5)';
       ctx.font = '20px sans-serif';
       ctx.fillText('兹证明', W / 2, 302);
 
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = '#c9762e';
       ctx.font = 'bold 42px sans-serif';
       ctx.fillText(cert.name, W / 2, 360);
 
       // 正文
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.82)';
       ctx.font = '22px sans-serif';
       ctx.fillText('参与「' + cert.activityTitle + '」', W / 2, 420);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.6)';
       ctx.font = '20px sans-serif';
       ctx.fillText(`服务时间 ${cert.date} ${cert.time}`, W / 2, 458);
 
       // 时长展示
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.fillStyle = 'rgba(47, 122, 95, 0.08)';
       roundRect(ctx, W / 2 - 130, 496, 260, 96, 20);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 209, 102, 0.4)';
+      ctx.strokeStyle = 'rgba(47, 122, 95, 0.28)';
       ctx.lineWidth = 1;
       roundRect(ctx, W / 2 - 130, 496, 260, 96, 20);
       ctx.stroke();
 
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = '#2f7a5f';
       ctx.font = 'bold 40px sans-serif';
       ctx.fillText(`${cert.hours} 小时`, W / 2, 536);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.45)';
       ctx.font = '17px sans-serif';
       ctx.fillText('累计志愿服务时长', W / 2, 572);
 
       // 寄语
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.45)';
       ctx.font = '19px sans-serif';
       ctx.fillText('感谢你用行动让世界多了一点温柔', W / 2, 650);
 
       // 底部信息
       ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.38)';
       ctx.font = '16px sans-serif';
       ctx.fillText('证书编号', 76, 754);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.7)';
       ctx.font = '18px sans-serif';
       ctx.fillText(cert.code, 76, 782);
 
       // 印章
       ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(239, 71, 111, 0.65)';
+      ctx.strokeStyle = 'rgba(201, 118, 46, 0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(W - 130, 762, 52, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(239, 71, 111, 0.85)';
+      ctx.fillStyle = 'rgba(201, 118, 46, 0.9)';
       ctx.font = 'bold 17px sans-serif';
       ctx.fillText('星心汇', W - 130, 754);
       ctx.font = '13px sans-serif';
       ctx.fillText('公益团队', W - 130, 780);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillStyle = 'rgba(31, 42, 51, 0.32)';
       ctx.font = '15px sans-serif';
       ctx.fillText('星心汇 · Charity World', W - 76, 838);
     });

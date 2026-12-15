@@ -1,18 +1,14 @@
-/* ===== Hero ===== */
+/* ===== 顶部问候 ===== */
 .hero {
-  position: relative;
-  padding: 40rpx 34rpx 30rpx;
-  margin-bottom: 12rpx;
-  overflow: hidden;
+  padding: 36rpx 34rpx 32rpx;
+  margin-bottom: 20rpx;
 }
 
 .hero-top {
-  position: relative;
-  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 22rpx;
+  margin-bottom: 24rpx;
 }
 
 .hero-badge {
@@ -22,113 +18,208 @@
   padding: 8rpx 18rpx;
   border-radius: 8rpx;
   font-size: 20rpx;
-  letter-spacing: 2rpx;
-  color: var(--gold);
-  background: var(--gold-soft);
-  border: 1rpx solid var(--gold-line);
+  letter-spacing: 1rpx;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
 }
 
 .hero-date {
   font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--ink-3);
   letter-spacing: 1rpx;
 }
 
 .hero-title {
-  position: relative;
-  z-index: 1;
-  font-size: 42rpx;
+  font-size: 44rpx;
   font-weight: 700;
   letter-spacing: 1rpx;
-  margin-bottom: 10rpx;
+  line-height: 1.36;
+  margin-bottom: 12rpx;
 }
 
 .hero-sub {
-  position: relative;
-  z-index: 1;
   font-size: 24rpx;
-  color: rgba(255, 255, 255, 0.52);
-  margin-bottom: 30rpx;
+  color: var(--ink-3);
 }
 
-.hero-stats {
-  position: relative;
-  z-index: 1;
+/* ===== 数据看板 ===== */
+.board {
   display: flex;
   align-items: center;
-  padding: 22rpx 0;
-  border-radius: 16rpx;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1rpx solid var(--line);
-}
-
-.hs-item { flex: 1; text-align: center; }
-.hs-num {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-}
-.hs-label { font-size: 20rpx; color: rgba(255, 255, 255, 0.42); margin-top: 4rpx; letter-spacing: 1rpx; }
-.hs-line { width: 1rpx; height: 44rpx; background: rgba(255, 255, 255, 0.1); }
-
-/* ===== 资讯 ===== */
-.news-block { margin-top: 36rpx; }
-
-.speak-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  padding: 28rpx 10rpx;
   margin-bottom: 20rpx;
 }
 
-.speak-title { font-size: 32rpx; font-weight: 700; }
-.speak-sub { font-size: 21rpx; color: rgba(255, 255, 255, 0.4); margin-top: 4rpx; letter-spacing: 1rpx; }
-.speak-more { font-size: 24rpx; color: var(--gold); }
+.board-item { flex: 1; text-align: center; }
 
-.news-scroll { white-space: nowrap; }
-
-.news-card {
-  display: inline-block;
-  vertical-align: top;
-  width: 300rpx;
-  padding: 24rpx;
-  margin-right: 18rpx;
-  white-space: normal;
+.board-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink-1);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
-.news-card:last-child { margin-right: 0; }
 
-.news-tag {
-  display: inline-block;
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
-  font-size: 19rpx;
-  color: var(--violet);
-  background: rgba(138, 147, 201, 0.16);
+.board-label {
+  font-size: 20rpx;
+  color: var(--ink-3);
+  margin-top: 6rpx;
+  letter-spacing: 1rpx;
+}
+
+.board-line {
+  width: 1rpx;
+  height: 40rpx;
+  background: var(--line);
+}
+
+/* ===== 近期日程 ===== */
+.cal-card {
+  padding: 26rpx 24rpx 22rpx;
+  margin-bottom: 20rpx;
+}
+
+.cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8rpx;
+  margin-bottom: 18rpx;
+}
+
+.block-title { font-size: 28rpx; font-weight: 700; letter-spacing: 1rpx; }
+
+.cal-hint { font-size: 21rpx; color: var(--ink-4); }
+.cal-clear { font-size: 22rpx; color: var(--brand); }
+
+.cal-strip { display: flex; gap: 8rpx; }
+
+.cal-day {
+  flex: 1;
+  padding: 14rpx 0 12rpx;
+  border-radius: 16rpx;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1rpx solid transparent;
+}
+
+.cal-week { font-size: 19rpx; color: var(--ink-4); }
+.cal-num {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  margin: 4rpx auto 0;
+  background: transparent;
+}
+.cal-dot.on { background: var(--brand); }
+
+.cal-day.has {
+  background: var(--surface);
+  border-color: var(--brand-line);
+}
+.cal-day.has .cal-week { color: var(--brand); }
+.cal-day.has .cal-num { color: var(--ink-1); }
+
+.cal-day.active {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.cal-day.active .cal-week,
+.cal-day.active .cal-num { color: #ffffff; }
+.cal-day.active .cal-dot.on { background: rgba(255, 255, 255, 0.9); }
+
+/* ===== 我的成长 ===== */
+.grow-card {
+  padding: 28rpx 30rpx;
+  margin-bottom: 8rpx;
+}
+
+.grow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 14rpx;
 }
 
-.news-title {
-  font-size: 26rpx;
+.grow-level {
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  font-size: 19rpx;
   font-weight: 600;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+}
+
+.grow-hours {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+
+.grow-num {
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.grow-unit { font-size: 22rpx; color: var(--ink-3); }
+
+.grow-bar {
+  height: 8rpx;
+  border-radius: 8rpx;
+  background: rgba(31, 42, 51, 0.06);
   overflow: hidden;
   margin-bottom: 12rpx;
 }
 
-.news-meta { font-size: 20rpx; color: rgba(255, 255, 255, 0.35); }
+.grow-fill {
+  height: 100%;
+  border-radius: 8rpx;
+  background: var(--brand);
+  transition: width 0.6s ease;
+}
+
+.grow-tip { font-size: 21rpx; color: var(--ink-3); }
+
+.grow-guest {
+  font-size: 23rpx;
+  color: var(--ink-3);
+  line-height: 1.6;
+  margin: 12rpx 0 20rpx;
+}
+
+.grow-btn {
+  display: inline-block;
+  padding: 12rpx 30rpx;
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+}
 
 /* ===== 列表 ===== */
 .list-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  margin: 40rpx 4rpx 18rpx;
+  margin: 36rpx 4rpx 18rpx;
 }
-.list-count { font-size: 22rpx; color: rgba(255, 255, 255, 0.4); }
+.list-count { font-size: 22rpx; color: var(--ink-3); }
 
 .search-box {
   display: flex;
@@ -143,16 +234,17 @@
   flex: 1;
   height: 84rpx;
   font-size: 26rpx;
+  color: var(--ink-1);
 }
 
-.search-ph { color: rgba(255, 255, 255, 0.28); font-size: 25rpx; }
+.search-ph { color: var(--ink-4); font-size: 25rpx; }
 
 .search-clear {
   width: 44rpx;
   height: 44rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.6);
+  background: rgba(31, 42, 51, 0.06);
+  color: var(--ink-2);
   font-size: 22rpx;
   display: flex;
   align-items: center;
@@ -167,15 +259,15 @@
   margin-right: 14rpx;
   font-size: 24rpx;
   border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface);
   border: 1rpx solid var(--line);
-  color: var(--text-2);
+  color: var(--ink-2);
   transition: color 0.2s, background 0.2s;
 }
 .filter-chip.active {
-  background: var(--gold);
-  color: #10141c;
-  border-color: var(--gold);
+  background: var(--brand);
+  color: #ffffff;
+  border-color: var(--brand);
   font-weight: 600;
 }
 
@@ -197,9 +289,9 @@
   font-weight: 600;
   z-index: 1;
 }
-.act-status.tag-warm { background: var(--gold-soft); color: var(--gold); }
-.act-status.tag-urgent { background: rgba(201, 112, 124, 0.14); color: var(--rose); }
-.act-status.tag-cool { background: rgba(152, 160, 174, 0.16); color: var(--violet); }
+.act-status.tag-warm { background: var(--brand-soft); color: var(--brand); }
+.act-status.tag-urgent { background: rgba(192, 85, 79, 0.1); color: var(--rose); }
+.act-status.tag-cool { background: rgba(90, 107, 140, 0.1); color: var(--violet); }
 
 .act-head { display: flex; gap: 22rpx; margin-bottom: 20rpx; }
 
@@ -208,15 +300,15 @@
   width: 92rpx;
   height: 100rpx;
   border-radius: 16rpx;
-  background: var(--gold-soft);
-  border: 1rpx solid var(--gold-line);
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
-.db-month { font-size: 19rpx; color: var(--gold); letter-spacing: 1rpx; }
-.db-day { font-size: 36rpx; font-weight: 700; line-height: 1.1; }
+.db-month { font-size: 19rpx; color: var(--brand); letter-spacing: 1rpx; }
+.db-day { font-size: 36rpx; font-weight: 700; line-height: 1.1; color: var(--ink-1); }
 
 .act-head-info { flex: 1; min-width: 0; padding-right: 110rpx; }
 
@@ -224,9 +316,9 @@
   display: inline-block;
   padding: 4rpx 14rpx;
   border-radius: 8rpx;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(31, 42, 51, 0.05);
   font-size: 20rpx;
-  color: var(--text-2);
+  color: var(--ink-2);
   margin-bottom: 10rpx;
 }
 
@@ -242,7 +334,7 @@
 
 .meta-row {
   font-size: 24rpx;
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--ink-3);
   margin-bottom: 6rpx;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -252,14 +344,14 @@
 .quota-bar {
   height: 8rpx;
   border-radius: 8rpx;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(31, 42, 51, 0.06);
   overflow: hidden;
   margin: 22rpx 0 18rpx;
 }
 .quota-fill {
   height: 100%;
   border-radius: 8rpx;
-  background: var(--gold);
+  background: var(--brand);
   transition: width 0.6s ease;
 }
 
@@ -268,18 +360,18 @@
   justify-content: space-between;
   align-items: center;
 }
-.act-quota { font-size: 24rpx; color: var(--text-3); }
+.act-quota { font-size: 24rpx; color: var(--ink-3); }
 .act-btn {
   padding: 12rpx 26rpx;
   border-radius: 16rpx;
   font-size: 24rpx;
   font-weight: 600;
-  background: var(--gold);
-  color: #10141c;
+  background: var(--brand);
+  color: #ffffff;
 }
 .act-btn.disabled {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-4);
+  background: rgba(31, 42, 51, 0.05);
+  color: var(--ink-4);
 }
 
 .empty-tip { font-size: 24rpx; margin-top: 12rpx; }
@@ -288,4 +380,59 @@
   padding: 16rpx 40rpx;
   font-size: 26rpx;
   line-height: 1.5;
+}
+
+/* ===== 公益地图入口 ===== */
+.map-card {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 28rpx;
+  margin-top: 32rpx;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+  border: 1rpx solid var(--brand-line);
+}
+
+.map-grid {
+  display: flex;
+  flex-wrap: wrap;
+  width: 132rpx;
+  height: 132rpx;
+  flex-shrink: 0;
+}
+
+.map-cell {
+  width: 44rpx;
+  height: 44rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--brand-line);
+}
+
+.map-copy { flex: 1; min-width: 0; }
+
+.map-kicker {
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  color: var(--brand);
+  margin-bottom: 6rpx;
+}
+
+.map-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-bottom: 6rpx;
+}
+
+.map-sub {
+  font-size: 21rpx;
+  color: var(--ink-3);
+  line-height: 1.6;
+}
+
+.map-arrow {
+  flex-shrink: 0;
+  font-size: 34rpx;
+  color: var(--ink-4);
 }

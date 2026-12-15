@@ -1,41 +1,43 @@
-/* 星心汇小程序 全局样式 */
+/* 星心汇小程序 全局样式（暖白浅色） */
 page {
-  --bg: #0c0d0f;
-  --surface: #16171a;
-  --surface-2: #1b1d21;
-  --gold: #e0c27e;
-  --gold-soft: rgba(224, 194, 126, 0.12);
-  --gold-line: rgba(224, 194, 126, 0.26);
-  --mint: #6fae8f;
-  --violet: #98a0ae;
-  --rose: #c9707c;
-  --text-1: rgba(255, 255, 255, 0.9);
-  --text-2: rgba(255, 255, 255, 0.62);
-  --text-3: rgba(255, 255, 255, 0.4);
-  --text-4: rgba(255, 255, 255, 0.26);
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.13);
+  /* 基础色板 */
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface-2: #fffcf7;
+  --line: rgba(31, 42, 51, 0.08);
+  --line-strong: rgba(31, 42, 51, 0.14);
+  --ink-1: #1f2a33;
+  --ink-2: #55616b;
+  --ink-3: #8b959e;
+  --ink-4: #b4bcc3;
+  --brand: #c9762e;
+  --brand-soft: rgba(201, 118, 46, 0.1);
+  --brand-line: rgba(201, 118, 46, 0.24);
+  --green: #2f7a5f;
+  --green-soft: rgba(47, 122, 95, 0.1);
+  --rose: #c0554f;
+  --violet: #5a6b8c;
 
-  background: #0c0d0f;
-  color: var(--text-1);
+  background: var(--bg);
+  color: var(--ink-1);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 28rpx;
   line-height: 1.62;
   min-height: 100vh;
 }
 
-/* 卡片：实心面 + 顶部内高光，替代原来的半透明玻璃 */
+/* 卡片：白底 + 细边 + 轻投影 */
 .glass {
   background: var(--surface);
   border: 1rpx solid var(--line);
   border-radius: 24rpx;
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.05), 0 8rpx 24rpx rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6rpx 20rpx rgba(31, 42, 51, 0.06);
 }
 
-/* 主按钮：实心金，去掉渐变与彩色投影 */
+/* 主按钮：陶土橙实心 */
 .btn-primary {
-  background: var(--gold);
-  color: #10141c;
+  background: var(--brand);
+  color: #ffffff;
   font-weight: 600;
   border: none;
   border-radius: 16rpx;
@@ -48,17 +50,18 @@ page {
   opacity: 0.82;
 }
 
+/* 次按钮：白底细边 */
 .btn-ghost {
-  background: transparent;
+  background: var(--surface);
   border: 1rpx solid var(--line-strong);
-  color: var(--text-2);
+  color: var(--ink-2);
   border-radius: 16rpx;
   padding: 20rpx 44rpx;
   font-size: 29rpx;
 }
 
 .btn-ghost:active {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-2);
 }
 
 /* 标签 */
@@ -67,14 +70,14 @@ page {
   padding: 6rpx 16rpx;
   border-radius: 8rpx;
   font-size: 22rpx;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-2);
+  background: rgba(31, 42, 51, 0.05);
+  color: var(--ink-2);
 }
 
-.tag-warm { background: var(--gold-soft); color: var(--gold); }
-.tag-urgent { background: rgba(216, 105, 126, 0.14); color: var(--rose); }
-.tag-cool { background: rgba(138, 147, 201, 0.16); color: var(--violet); }
-.tag-accent { background: var(--gold-soft); color: var(--gold); }
+.tag-warm { background: var(--brand-soft); color: var(--brand); }
+.tag-urgent { background: rgba(192, 85, 79, 0.1); color: var(--rose); }
+.tag-cool { background: rgba(90, 107, 140, 0.1); color: var(--violet); }
+.tag-accent { background: var(--brand-soft); color: var(--brand); }
 
 /* 通用间距 */
 .page { padding: 32rpx; box-sizing: border-box; }
@@ -84,9 +87,9 @@ page {
 .flex-col { display: flex; flex-direction: column; }
 .flex-1 { flex: 1; }
 
-.text-accent { color: var(--gold); }
-.text-dim { color: var(--text-2); }
-.text-mute { color: var(--text-3); }
+.text-accent { color: var(--brand); }
+.text-dim { color: var(--ink-2); }
+.text-mute { color: var(--ink-3); }
 
 /* 分割线 */
 .divider {
@@ -99,10 +102,10 @@ page {
 .empty {
   text-align: center;
   padding: 100rpx 32rpx;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 
-.empty-text { font-size: 28rpx; color: var(--text-2); }
+.empty-text { font-size: 28rpx; color: var(--ink-2); }
 .empty-tip { font-size: 24rpx; margin-top: 12rpx; }
 
 /* 区块标题 */
@@ -114,14 +117,14 @@ page {
 }
 
 .section-title { font-size: 32rpx; font-weight: 700; letter-spacing: 1rpx; }
-.section-sub { font-size: 22rpx; color: var(--text-3); }
+.section-sub { font-size: 22rpx; color: var(--ink-3); }
 
-/* 装饰性光点：实心小点，不再发光 */
+/* 装饰小点 */
 .glow-dot {
   width: 10rpx;
   height: 10rpx;
   border-radius: 50%;
-  background: var(--gold);
+  background: var(--brand);
 }
 
 /* 加载动画 */
@@ -136,8 +139,8 @@ page {
 .loader {
   width: 48rpx;
   height: 48rpx;
-  border: 4rpx solid rgba(255, 255, 255, 0.1);
-  border-top-color: var(--gold);
+  border: 4rpx solid rgba(31, 42, 51, 0.1);
+  border-top-color: var(--brand);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

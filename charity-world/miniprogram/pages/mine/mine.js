@@ -346,7 +346,7 @@ Page({
     wx.showModal({
       title: '取消报名',
       content: '取消后名额将释放给其他志愿者，确定取消吗？',
-      confirmColor: '#ef476f',
+      confirmColor: '#C0554F',
       success: async res => {
         if (!res.confirm || this.data.submitting) return;
 
@@ -386,10 +386,6 @@ Page({
     wx.switchTab({ url: '/pages/todo/todo' });
   },
 
-  goNews() {
-    wx.navigateTo({ url: '/pages/news/news' });
-  },
-
   goVerify() {
     wx.navigateTo({ url: '/pages/verify/verify' });
   },
@@ -402,7 +398,7 @@ Page({
     const res = await wx.showModal({
       title: '退出登录',
       content: '确定要退出登录吗？云端头像昵称将被清除，下次需重新设置。',
-      confirmColor: '#ef476f'
+      confirmColor: '#C0554F'
     });
     if (!res.confirm) return;
 

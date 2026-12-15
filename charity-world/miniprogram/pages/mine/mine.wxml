@@ -83,14 +83,6 @@
       </view>
       <view class="menu-arrow">›</view>
     </view>
-    <view class="menu-item" bindtap="goNews">
-      <view class="menu-icon">📖</view>
-      <view class="menu-main">
-        <view class="menu-label">公益资讯</view>
-        <view class="menu-desc">志愿知识与公益故事</view>
-      </view>
-      <view class="menu-arrow">›</view>
-    </view>
     <view class="menu-item" bindtap="goVerify">
       <view class="menu-icon">🛡️</view>
       <view class="menu-main">
