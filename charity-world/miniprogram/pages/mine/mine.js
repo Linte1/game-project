@@ -68,7 +68,7 @@ function distanceKm(lat1, lng1, lat2, lng2) {
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// 优先取模糊定位（权限门槛低），失败再尝试精确位置
+// 只使用模糊定位：app.json 中 getFuzzyLocation 与 getLocation 互斥，不能同时声明
 function readFuzzyLocation() {
   return new Promise((resolve, reject) => {
     if (typeof wx.getFuzzyLocation !== 'function') {
@@ -76,16 +76,6 @@ function readFuzzyLocation() {
       return;
     }
     wx.getFuzzyLocation({ type: 'wgs84', success: resolve, fail: reject });
-  });
-}
-
-function readPreciseLocation() {
-  return new Promise((resolve, reject) => {
-    if (typeof wx.getLocation !== 'function') {
-      reject(new Error('getLocation 不支持'));
-      return;
-    }
-    wx.getLocation({ type: 'gcj02', success: resolve, fail: reject });
   });
 }
 
@@ -298,12 +288,7 @@ Page({
 
     this.setData({ locating: true });
     try {
-      let position;
-      try {
-        position = await readFuzzyLocation();
-      } catch (fuzzyErr) {
-        position = await readPreciseLocation();
-      }
+      const position = await readFuzzyLocation();
 
       const lat = Number(position && position.latitude);
       const lng = Number(position && position.longitude);
@@ -328,6 +313,11 @@ Page({
       wx.showToast({ title: `已定位到${nearest.name}`, icon: 'none' });
     } catch (err) {
       console.error('[Mine] 定位失败:', err);
+      const errMsg = String((err && err.errMsg) || '');
+      if (/not declared|privacy|scope/i.test(errMsg)) {
+        wx.showToast({ title: '定位接口未开通，请手动选择城市', icon: 'none' });
+        return;
+      }
       if (isLocationDenied(err)) {
         wx.showModal({
           title: '需要位置权限',
