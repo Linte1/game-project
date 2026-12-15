@@ -44,8 +44,8 @@
   margin-bottom: 24rpx;
 }
 
-.result-card.valid { border-color: rgba(63, 191, 155, 0.35); }
-.result-card.invalid { border-color: rgba(216, 105, 126, 0.35); }
+.result-card.valid { border-color: rgba(111, 174, 143, 0.35); }
+.result-card.invalid { border-color: rgba(201, 112, 124, 0.35); }
 
 .result-head {
   display: flex;

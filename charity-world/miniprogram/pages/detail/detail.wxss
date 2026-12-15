@@ -27,8 +27,8 @@
   font-weight: 600;
 }
 .status-badge.tag-warm { background: var(--gold-soft); color: var(--gold); }
-.status-badge.tag-urgent { background: rgba(216, 105, 126, 0.14); color: var(--rose); }
-.status-badge.tag-cool { background: rgba(138, 147, 201, 0.16); color: var(--violet); }
+.status-badge.tag-urgent { background: rgba(201, 112, 124, 0.14); color: var(--rose); }
+.status-badge.tag-cool { background: rgba(152, 160, 174, 0.16); color: var(--violet); }
 
 .cat-tag {
   padding: 6rpx 16rpx;

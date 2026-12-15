@@ -1,22 +1,22 @@
 /* 星心汇小程序 全局样式 */
 page {
-  --bg: #0a0d14;
-  --surface: #12161f;
-  --surface-2: #171c28;
-  --gold: #e8c46a;
-  --gold-soft: rgba(232, 196, 106, 0.12);
-  --gold-line: rgba(232, 196, 106, 0.28);
-  --mint: #3fbf9b;
-  --violet: #8a93c9;
-  --rose: #d8697e;
-  --text-1: rgba(255, 255, 255, 0.92);
-  --text-2: rgba(255, 255, 255, 0.64);
-  --text-3: rgba(255, 255, 255, 0.42);
-  --text-4: rgba(255, 255, 255, 0.28);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
+  --bg: #0c0d0f;
+  --surface: #16171a;
+  --surface-2: #1b1d21;
+  --gold: #e0c27e;
+  --gold-soft: rgba(224, 194, 126, 0.12);
+  --gold-line: rgba(224, 194, 126, 0.26);
+  --mint: #6fae8f;
+  --violet: #98a0ae;
+  --rose: #c9707c;
+  --text-1: rgba(255, 255, 255, 0.9);
+  --text-2: rgba(255, 255, 255, 0.62);
+  --text-3: rgba(255, 255, 255, 0.4);
+  --text-4: rgba(255, 255, 255, 0.26);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.13);
 
-  background: #0a0d14;
+  background: #0c0d0f;
   color: var(--text-1);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 28rpx;

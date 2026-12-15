@@ -198,8 +198,8 @@
   z-index: 1;
 }
 .act-status.tag-warm { background: var(--gold-soft); color: var(--gold); }
-.act-status.tag-urgent { background: rgba(216, 105, 126, 0.14); color: var(--rose); }
-.act-status.tag-cool { background: rgba(138, 147, 201, 0.16); color: var(--violet); }
+.act-status.tag-urgent { background: rgba(201, 112, 124, 0.14); color: var(--rose); }
+.act-status.tag-cool { background: rgba(152, 160, 174, 0.16); color: var(--violet); }
 
 .act-head { display: flex; gap: 22rpx; margin-bottom: 20rpx; }
 

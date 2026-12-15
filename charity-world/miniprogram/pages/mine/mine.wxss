@@ -36,23 +36,33 @@
 
 .user-detail { flex: 1; min-width: 0; overflow: hidden; }
 
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 10rpx;
+}
+
 .user-name {
   font-size: 34rpx;
   font-weight: 700;
-  margin-bottom: 10rpx;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.user-sub { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.user-sub { display: flex; align-items: center; gap: 12rpx; }
 
 .level-chip {
-  padding: 4rpx 14rpx;
+  flex-shrink: 0;
+  padding: 4rpx 12rpx;
   border-radius: 8rpx;
-  font-size: 20rpx;
+  font-size: 19rpx;
+  line-height: 1.4;
   color: var(--gold);
   font-weight: 600;
+  white-space: nowrap;
   background: var(--gold-soft);
   border: 1rpx solid var(--gold-line);
 }
@@ -161,17 +171,11 @@
 .menu-item:last-child { border-bottom: none; }
 
 .menu-icon {
-  width: 52rpx;
-  height: 52rpx;
-  margin-right: 20rpx;
-  border-radius: 8rpx;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1rpx solid var(--line);
-  font-size: 23rpx;
-  color: var(--text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 44rpx;
+  margin-right: 18rpx;
+  font-size: 32rpx;
+  line-height: 1.4;
+  text-align: center;
   flex-shrink: 0;
 }
 .menu-main { flex: 1; min-width: 0; }
