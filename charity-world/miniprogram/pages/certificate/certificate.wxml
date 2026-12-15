@@ -1,0 +1,28 @@
+<view class="page">
+  <view class="loading" wx:if="{{loading}}">
+    <view class="loader"></view>
+    <view class="text-dim">正在生成证书...</view>
+  </view>
+
+  <view class="empty glass" wx:elif="{{error}}">
+    <view class="empty-icon">📜</view>
+    <view class="empty-text">{{error}}</view>
+    <view class="empty-tip text-mute">完成活动签到后即可领取</view>
+    <button class="btn-primary retry-btn" bindtap="goTodo">返回待办</button>
+  </view>
+
+  <block wx:else>
+    <view class="cert-stage">
+      <canvas type="2d" id="certCanvas" class="cert-canvas"></canvas>
+    </view>
+
+    <view class="cert-note">证书由云端签到记录生成，可作为志愿服务证明</view>
+
+    <view class="cert-actions">
+      <button class="btn-ghost" bindtap="goTodo">返回待办</button>
+      <button class="btn-primary" bindtap="saveCertificate" disabled="{{saving}}">
+        {{saving ? '保存中...' : '保存到相册'}}
+      </button>
+    </view>
+  </block>
+</view>

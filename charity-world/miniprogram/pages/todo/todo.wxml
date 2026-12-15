@@ -1,0 +1,124 @@
+<view class="page">
+  <!-- 公益档案 -->
+  <view class="profile-card glass">
+    <view class="pc-glow"></view>
+    <view class="pc-head">
+      <view>
+        <view class="pc-kicker">MY VOLUNTEER FILE</view>
+        <view class="pc-title">我的公益档案</view>
+      </view>
+      <view class="pc-level">{{level.name}}</view>
+    </view>
+
+    <view class="pc-hours">
+      <text class="hours-num">{{stats.hours}}</text>
+      <text class="hours-unit">小时</text>
+      <text class="hours-label">累计志愿服务时长</text>
+    </view>
+
+    <view class="progress-wrap">
+      <view class="progress-bar">
+        <view class="progress-fill" style="width: {{level.progress}}%"></view>
+      </view>
+      <view class="progress-tip" wx:if="{{level.nextName}}">
+        再积 {{level.toNext}} 小时升级为 {{level.nextName}}
+      </view>
+      <view class="progress-tip" wx:else>已达最高等级，感谢你的长期投入</view>
+    </view>
+
+    <view class="pc-stats">
+      <view class="pc-stat">
+        <view class="pc-stat-num">{{stats.pendingCount}}</view>
+        <view class="pc-stat-label">待参加</view>
+      </view>
+      <view class="pc-line"></view>
+      <view class="pc-stat">
+        <view class="pc-stat-num">{{stats.completedCount}}</view>
+        <view class="pc-stat-label">已完成</view>
+      </view>
+      <view class="pc-line"></view>
+      <view class="pc-stat">
+        <view class="pc-stat-num">{{stats.certificateCount}}</view>
+        <view class="pc-stat-label">可领证书</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="loading" wx:if="{{loading}}">
+    <view class="loader"></view>
+    <view class="text-dim">正在同步你的公益记录...</view>
+  </view>
+
+  <view class="empty glass" wx:elif="{{loadError}}">
+    <view class="empty-icon">🌱</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="empty-tip text-mute">请检查网络后重试</view>
+    <button class="btn-primary retry-btn" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <!-- 待参加 -->
+    <view class="section-head">
+      <view class="section-title">待参加</view>
+      <view class="section-sub">{{pending.length}} 项安排</view>
+    </view>
+
+    <view class="todo-list" wx:if="{{pending.length > 0}}">
+      <view class="todo-card glass" wx:for="{{pending}}" wx:key="id">
+        <view class="todo-top">
+          <view
+            class="todo-title {{item.activityAvailable === false ? 'unavailable' : ''}}"
+            data-id="{{item.activityId}}"
+            data-available="{{item.activityAvailable}}"
+            bindtap="goDetail"
+          >{{item.activityTitle}}</view>
+          <view class="todo-when">{{item.whenText}}</view>
+        </view>
+        <view class="todo-meta">
+          <view class="meta-row">📅 {{item.date}} · {{item.time}}</view>
+          <view class="meta-row">📍 {{item.location}}</view>
+        </view>
+        <view class="todo-actions">
+          <button class="todo-btn ghost" data-id="{{item.id}}" disabled="{{submitting}}" bindtap="cancelReg">取消报名</button>
+          <button
+            wx:if="{{item.canCheckIn}}"
+            class="todo-btn primary"
+            data-id="{{item.id}}"
+            disabled="{{submitting}}"
+            bindtap="checkIn"
+          >现场签到</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty glass" wx:else>
+      <view class="empty-icon">🗓️</view>
+      <view class="empty-text">暂无待参加的安排</view>
+      <view class="empty-tip text-mute">去活动页挑一场感兴趣的公益行动吧</view>
+      <button class="btn-primary retry-btn" bindtap="goIndex">去报名</button>
+    </view>
+
+    <!-- 已完成 -->
+    <view class="section-head">
+      <view class="section-title">已完成</view>
+      <view class="section-sub">{{completed.length}} 次行动</view>
+    </view>
+
+    <view class="todo-list" wx:if="{{completed.length > 0}}">
+      <view class="done-card glass" wx:for="{{completed}}" wx:key="id">
+        <view class="done-check">✓</view>
+        <view class="done-main">
+          <view class="done-title">{{item.activityTitle}}</view>
+          <view class="done-meta">{{item.date}} · 计入 {{item.hours}} 小时</view>
+        </view>
+        <view class="done-btn" data-id="{{item.id}}" bindtap="goCertificate">证书</view>
+      </view>
+    </view>
+
+    <view class="empty glass" wx:else>
+      <view class="empty-icon">🌾</view>
+      <view class="empty-text">还没有完成记录</view>
+      <view class="empty-tip text-mute">完成签到后，可在此领取电子证书</view>
+    </view>
+  </block>
+</view>

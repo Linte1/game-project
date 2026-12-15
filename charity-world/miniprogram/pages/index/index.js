@@ -1,5 +1,12 @@
 // pages/index/index.js
 const app = getApp();
+const newsData = require('../../utils/news-data.js');
+
+function formatToday() {
+  const now = new Date();
+  const months = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  return `${months[now.getMonth()]}月${now.getDate()}日 · 星期${'日一二三四五六'[now.getDay()]}`;
+}
 
 Page({
   data: {
@@ -7,6 +14,14 @@ Page({
     filtered: [],
     loading: true,
     loadError: '',
+    todayText: formatToday(),
+    newsList: newsData.slice(0, 3).map(item => ({
+      id: item.id,
+      tag: item.tag,
+      title: item.title,
+      date: item.date,
+      readTime: item.readTime
+    })),
     filters: [
       { key: 'all', label: '全部' },
       { key: 'weekend', label: '本周末' },
@@ -70,7 +85,12 @@ Page({
           statusText = '名额紧张';
         }
 
-        return { ...item, enrolled, maxQuota, left, statusTag, statusText };
+        const dateParts = String(item.date || '').split('-');
+        const monthText = dateParts.length >= 2 ? `${Number(dateParts[1])}月` : '待定';
+        const dayText = dateParts.length >= 3 ? dateParts[2] : '--';
+        const percent = maxQuota > 0 ? Math.min(100, Math.round((enrolled / maxQuota) * 100)) : 0;
+
+        return { ...item, enrolled, maxQuota, left, statusTag, statusText, monthText, dayText, percent };
       });
       const stats = payload.stats || {};
 
@@ -141,6 +161,16 @@ Page({
     const id = e.currentTarget.dataset.id;
     if (!id) return;
     wx.navigateTo({ url: `/pages/detail/detail?id=${id}` });
+  },
+
+  goNews() {
+    wx.navigateTo({ url: '/pages/news/news' });
+  },
+
+  goArticle(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/article/article?id=${id}` });
   },
 
   async onPullDownRefresh() {

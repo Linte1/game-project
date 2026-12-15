@@ -54,6 +54,9 @@ function toActivityDTO(activity) {
   const location = activity.location && typeof activity.location === 'object'
     ? activity.location
     : {};
+  const locationText = typeof activity.location === 'string'
+    ? activity.location
+    : (typeof location.address === 'string' ? location.address : '');
   const enrolled = toCount(activity.enrolledCount);
   const maxQuota = toCount(activity.maxQuota);
 
@@ -63,9 +66,11 @@ function toActivityDTO(activity) {
     category: activity.category || '',
     desc: activity.desc || '',
     organizer: activity.organizer || '',
-    location: typeof location.address === 'string' ? location.address : '',
-    lat: toCoordinate(location.lat),
-    lng: toCoordinate(location.lng),
+    location: locationText,
+    lat: toCoordinate(location.lat !== undefined && location.lat !== null ? location.lat : activity.lat),
+    lng: toCoordinate(location.lng !== undefined && location.lng !== null ? location.lng : activity.lng),
+    province: activity.province || '',
+    city: activity.city || '',
     phone: activity.phone || '',
     date: activity.date || '',
     time: activity.time || '',

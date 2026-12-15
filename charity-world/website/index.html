@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>星心汇 · Charity World</title>
 <meta name="description" content="连接志愿者与公益活动 —— 一个公益项目的探索与报名平台" />
-<link rel="stylesheet" href="./style.css?v=3" />
+<link rel="stylesheet" href="./style.css?v=4" />
 <script type="importmap">
 {
   "imports": {
@@ -84,14 +84,15 @@
         <h2>此刻，有人正需要你</h2>
       </div>
       <p class="gc-desc">
-        旋转地球看看全国各地正在进行的公益活动。每一个光点代表一次志愿者的脚步，
-        点击任意亮点查看详情，扫码进入小程序即可报名。
+        旋转地球，点击任意发光区域，查看该地区的公益活动与服务信息。
+        每一个光点代表一次志愿者的脚步，扫码进入小程序即可报名。
       </p>
       <div class="gc-legend">
         <div class="legend-item"><span class="dot dot-warm"></span>本周进行中</div>
         <div class="legend-item"><span class="dot dot-cool"></span>筹备中</div>
         <div class="legend-item"><span class="dot dot-past"></span>已完成</div>
       </div>
+      <div class="gc-regions" id="gc-regions" aria-label="服务地区"></div>
     </div>
 
     <div id="globe-tooltip" class="hidden glass">
@@ -100,6 +101,16 @@
       <div class="gt-quota" id="gt-quota"></div>
       <button class="btn ghost" id="gt-detail">查看详情 →</button>
     </div>
+
+    <!-- 地区信息面板 -->
+    <aside id="region-panel" class="glass hidden" aria-live="polite">
+      <button class="region-close" id="region-close" type="button" aria-label="关闭地区面板">✕</button>
+      <div class="region-kicker">REGION FOCUS</div>
+      <h3 id="region-name">地区</h3>
+      <p class="region-sub" id="region-sub">星心汇公益团队 · 服务覆盖区域</p>
+      <div class="region-stats" id="region-stats"></div>
+      <div class="region-list" id="region-list"></div>
+    </aside>
   </div>
 </section>
 
@@ -181,6 +192,6 @@
   </div>
 </footer>
 
-<script type="module" src="./src/main.js?v=7"></script>
+<script type="module" src="./src/main.js?v=8"></script>
 </body>
 </html>

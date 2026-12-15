@@ -11,6 +11,30 @@ function normalizeStats(stats) {
   };
 }
 
+const LEVELS = [
+  { name: '见习志愿者', min: 0 },
+  { name: '一星志愿者', min: 10 },
+  { name: '二星志愿者', min: 30 },
+  { name: '三星志愿者', min: 60 },
+  { name: '金牌志愿者', min: 100 }
+];
+
+function calcHours(timeText) {
+  const match = /(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/.exec(String(timeText || ''));
+  if (!match) return 2;
+  const minutes = (Number(match[3]) * 60 + Number(match[4])) - (Number(match[1]) * 60 + Number(match[2]));
+  if (!Number.isFinite(minutes) || minutes <= 0) return 2;
+  return Math.round((minutes / 60) * 10) / 10;
+}
+
+function buildLevelName(hours) {
+  let name = LEVELS[0].name;
+  LEVELS.forEach(level => {
+    if (hours >= level.min) name = level.name;
+  });
+  return name;
+}
+
 Page({
   data: {
     userInfo: null,
@@ -20,6 +44,8 @@ Page({
     savingProfile: false,
     stats: normalizeStats(),
     registrations: [],
+    hours: 0,
+    levelName: LEVELS[0].name,
     loading: true,
     loadError: '',
     submitting: false
@@ -61,9 +87,15 @@ Page({
       const payload = result.data || {};
       const userInfo = payload.userInfo || null;
       app.globalData.userInfo = userInfo;
+      const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
+      const hours = registrations.reduce((sum, item) => {
+        return item.status === 'checked_in' ? sum + calcHours(item.time) : sum;
+      }, 0);
       this.setData({
-        registrations: Array.isArray(payload.registrations) ? payload.registrations : [],
+        registrations,
         stats: normalizeStats(payload.stats),
+        hours: Math.round(hours * 10) / 10,
+        levelName: buildLevelName(hours),
         userInfo,
         formAvatar: userInfo ? (userInfo.avatarUrl || '') : '',
         formNickName: userInfo ? (userInfo.nickName || '') : ''
@@ -301,6 +333,14 @@ Page({
       data: 'https://linte1.github.io/game-project/charity-world/website/',
       success: () => wx.showToast({ title: '链接已复制', icon: 'none' })
     });
+  },
+
+  goTodo() {
+    wx.switchTab({ url: '/pages/todo/todo' });
+  },
+
+  goNews() {
+    wx.navigateTo({ url: '/pages/news/news' });
   },
 
   openSettings() {

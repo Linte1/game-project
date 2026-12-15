@@ -7,6 +7,9 @@ import * as THREE from 'three';
 const ACTIVITIES_API_URL = 'https://charity-d7ge1ju7haad8a86e-1554508120.ap-shanghai.app.tcloudbase.com/charity/activities';
 const QRCODE_API_URL = 'https://charity-d7ge1ju7haad8a86e-1554508120.ap-shanghai.app.tcloudbase.com/charity/qrcode';
 
+// 当前已加载的活动（用于地区面板聚合）
+let allActivities = [];
+
 /* ============== API 封装 ============== */
 async function fetchActivities() {
   if (!ACTIVITIES_API_URL) throw new Error('活动接口未配置');
@@ -578,6 +581,7 @@ function createGlobe() {
   // ========== 交互 ==========
   let isDragging = false;
   let prevMouse = { x: 0, y: 0 };
+  let downPos = { x: 0, y: 0 };
   let rotY = THREE.MathUtils.degToRad(165), rotX = 0;
   let targetRotY = rotY, targetRotX = 0;
 
@@ -585,6 +589,8 @@ function createGlobe() {
     isDragging = true;
     prevMouse.x = e.clientX;
     prevMouse.y = e.clientY;
+    downPos.x = e.clientX;
+    downPos.y = e.clientY;
   }
   function onPointerMove(e) {
     // 拖拽旋转
@@ -622,7 +628,26 @@ function createGlobe() {
       document.body.style.cursor = '';
     }
   }
-  function onPointerUp() { isDragging = false; }
+  function onPointerUp(e) {
+    isDragging = false;
+    // 区分拖拽与点击：位移很小时视为点击光点
+    const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+    if (moved > 6 || e.target !== canvas) return;
+    if (!markers.length) return;
+
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(markers, true);
+    if (!hits.length) return;
+
+    const hitObject = hits[0].object;
+    const activity = hitObject.userData.activity || hitObject.parent?.userData.activity;
+    if (!activity) return;
+
+    document.getElementById('globe-tooltip')?.classList.add('hidden');
+    openRegionPanel(activity);
+  }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
@@ -776,6 +801,115 @@ function renderActivities(activities) {
   applyFilter();
 }
 
+/* ============== 地区信息面板 ============== */
+function getRegionKey(activity) {
+  const province = String(activity.province || '').trim();
+  const city = String(activity.city || '').trim();
+  return `${province}|${city}`;
+}
+
+function getRegionLabel(activity) {
+  const province = String(activity.province || '').trim();
+  const city = String(activity.city || '').trim();
+  if (province && city) return `${province} · ${city}`;
+  return city || province || '活动所在地区';
+}
+
+function closeRegionPanel() {
+  document.getElementById('region-panel')?.classList.add('hidden');
+}
+
+function openRegionPanel(activity) {
+  const panel = document.getElementById('region-panel');
+  if (!panel || !activity) return;
+
+  const key = getRegionKey(activity);
+  const grouped = allActivities.filter(item => getRegionKey(item) === key);
+  const activities = grouped.length ? grouped : [activity];
+  const online = activities.filter(item => (item.status || 'online') === 'online');
+
+  document.getElementById('region-name').textContent = getRegionLabel(activity);
+
+  const organizer = activities[0].organizer || '星心汇公益团队';
+  const phones = [...new Set(activities.map(item => item.phone).filter(Boolean))];
+  document.getElementById('region-sub').textContent =
+    `${organizer} · 服务覆盖本地区` + (phones.length ? ` · 联系电话 ${phones.join(' / ')}` : '');
+
+  const totalLeft = activities.reduce((sum, item) => sum + Math.max(0, getRemainingQuota(item)), 0);
+  const totalEnrolled = activities.reduce((sum, item) => sum + Number(item.enrolled || 0), 0);
+  document.getElementById('region-stats').innerHTML = `
+    <div class="region-stat"><b>${activities.length}</b><span>活动数量</span></div>
+    <div class="region-stat"><b>${totalLeft}</b><span>剩余名额</span></div>
+    <div class="region-stat"><b>${totalEnrolled}</b><span>已报名</span></div>
+  `;
+
+  const listEl = document.getElementById('region-list');
+  if (!online.length) {
+    listEl.innerHTML = '<div class="region-empty">该地区暂无进行中的活动，敬请期待新的公益招募。</div>';
+  } else {
+    listEl.innerHTML = online.map(item => `
+      <div class="region-item" data-id="${escapeHtml(item.id)}">
+        <h4>${escapeHtml(item.title)}</h4>
+        <div class="region-meta">
+          <span>${escapeHtml(item.category || '公益')}</span>
+          <span>📅 ${escapeHtml(item.date || '')} ${escapeHtml(item.time || '')}</span>
+          <span>${getRemainingQuota(item) > 0 ? `剩余 ${getRemainingQuota(item)} 个名额` : '名额已满'}</span>
+        </div>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('.region-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const target = online.find(item => item.id === el.dataset.id);
+        if (!target) return;
+        closeRegionPanel();
+        openQRModal(target);
+      });
+    });
+  }
+
+  panel.classList.remove('hidden');
+}
+
+function renderRegionChips(activities) {
+  const container = document.getElementById('gc-regions');
+  if (!container) return;
+
+  const groups = new Map();
+  activities.forEach(item => {
+    if (!item || (!item.province && !item.city)) return;
+    const key = getRegionKey(item);
+    if (!groups.has(key)) groups.set(key, { item, count: 0 });
+    groups.get(key).count += 1;
+  });
+
+  container.innerHTML = '';
+  groups.forEach(({ item, count }) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'region-chip';
+    chip.innerHTML = `<span>${escapeHtml(getRegionLabel(item))}</span><b>${count}</b>`;
+    chip.addEventListener('click', () => openRegionPanel(item));
+    container.appendChild(chip);
+  });
+}
+
+function setupRegionPanel() {  const panel = document.getElementById('region-panel');
+  if (!panel) return;
+
+  document.getElementById('region-close')?.addEventListener('click', closeRegionPanel);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeRegionPanel();
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (panel.classList.contains('hidden') || panel.contains(e.target)) return;
+    // 点击地球区域由 3D 点击逻辑处理，避免闪关
+    if (e.target && e.target.id === 'globe') return;
+    closeRegionPanel();
+  });
+}
+
 /* ============== QR 弹窗 ============== */
 let qrRequestSerial = 0;
 let currentQrActivity = null;
@@ -805,6 +939,7 @@ async function tryStaticQRCode(image, status) {
 async function openQRModal(activity) {
   const requestSerial = ++qrRequestSerial;
   currentQrActivity = activity;
+  closeRegionPanel();
 
   const modal = document.getElementById('qr-modal');
   const image = document.getElementById('qr-image');
@@ -917,12 +1052,15 @@ window.addEventListener('load', async () => {
 
     try {
       setupNav();
+      setupRegionPanel();
     } catch (error) {
       console.error('导航初始化失败：', error);
     }
 
     try {
       const data = await fetchActivities();
+      allActivities = data.activities || [];
+      renderRegionChips(allActivities);
       renderActivities(data.activities);
       updateStats(data.activities.length === 0 ? {} : data.stats);
       if (globe) data.activities.forEach(activity => globe.addActivityMarker(activity));

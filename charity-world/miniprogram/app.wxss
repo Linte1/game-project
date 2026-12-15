@@ -1,7 +1,24 @@
 /* 星心汇小程序 全局样式 */
 page {
-  background: linear-gradient(180deg, #0a0e1a 0%, #121828 100%);
-  color: #ffffff;
+  --bg-0: #070b14;
+  --bg-1: #0e1424;
+  --bg-2: #151d31;
+  --gold: #ffd166;
+  --gold-deep: #ff9f1c;
+  --mint: #06d6a0;
+  --violet: #7f8cff;
+  --rose: #ef476f;
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.62);
+  --text-3: rgba(255, 255, 255, 0.38);
+  --line: rgba(255, 255, 255, 0.1);
+
+  background:
+    radial-gradient(circle at 82% 6%, rgba(127, 140, 255, 0.16), transparent 42%),
+    radial-gradient(circle at 6% 92%, rgba(255, 159, 28, 0.1), transparent 45%),
+    linear-gradient(180deg, #070b14 0%, #101a2e 62%, #0b1120 100%);
+  background-attachment: fixed;
+  color: var(--text-1);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 28rpx;
   line-height: 1.6;
@@ -10,30 +27,41 @@ page {
 
 /* 玻璃卡片 */
 .glass {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(20px);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(24rpx);
   border: 1rpx solid rgba(255, 255, 255, 0.12);
-  border-radius: 28rpx;
+  border-radius: 30rpx;
+  box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.28);
 }
 
 /* 主按钮 */
 .btn-primary {
-  background: linear-gradient(135deg, #ffd166, #ff9f1c);
+  background: linear-gradient(135deg, #ffe08a, #ff9f1c);
   color: #1a2236;
   font-weight: 600;
   border-radius: 48rpx;
   padding: 20rpx 48rpx;
   font-size: 30rpx;
-  box-shadow: 0 8rpx 32rpx rgba(255, 209, 102, 0.3);
+  box-shadow: 0 10rpx 32rpx rgba(255, 159, 28, 0.32);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+  box-shadow: 0 6rpx 18rpx rgba(255, 159, 28, 0.28);
 }
 
 .btn-ghost {
   background: rgba(255, 255, 255, 0.08);
-  border: 1rpx solid rgba(255, 255, 255, 0.15);
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
   color: rgba(255, 255, 255, 0.85);
   border-radius: 48rpx;
   padding: 20rpx 48rpx;
   font-size: 30rpx;
+}
+
+.btn-ghost:active {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* 标签 */
@@ -73,6 +101,50 @@ page {
 /* 空状态 */
 .empty {
   text-align: center;
-  padding: 120rpx 0;
-  color: rgba(255, 255, 255, 0.35);
+  padding: 100rpx 32rpx;
+  color: rgba(255, 255, 255, 0.4);
 }
+
+.empty-icon { font-size: 64rpx; margin-bottom: 20rpx; }
+.empty-text { font-size: 28rpx; color: rgba(255, 255, 255, 0.62); }
+.empty-tip { font-size: 24rpx; margin-top: 12rpx; }
+
+/* 区块标题 */
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: 36rpx 4rpx 20rpx;
+}
+
+.section-title { font-size: 32rpx; font-weight: 700; letter-spacing: 1rpx; }
+.section-sub { font-size: 22rpx; color: rgba(255, 255, 255, 0.4); }
+
+/* 装饰性光点 */
+.glow-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 16rpx rgba(255, 209, 102, 0.9);
+}
+
+/* 加载动画 */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 120rpx 0;
+  gap: 24rpx;
+}
+
+.loader {
+  width: 48rpx;
+  height: 48rpx;
+  border: 4rpx solid rgba(255, 255, 255, 0.1);
+  border-top-color: #ffd166;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,31 +1,61 @@
 <view class="page">
-  <!-- Banner -->
-  <view class="banner glass">
-    <view class="banner-bg"></view>
-    <view class="banner-content">
-      <view class="banner-title">此刻，有人正需要你</view>
-      <view class="banner-sub">发现真实公益活动，让每一次参与都有记录</view>
-      <view class="banner-stats">
-        <view class="bs-item">
-          <view class="bs-num text-accent">{{bannerStats.activityCount}}</view>
-          <view class="bs-label">当前活动</view>
-        </view>
-        <view class="bs-divider"></view>
-        <view class="bs-item">
-          <view class="bs-num text-accent">{{bannerStats.registrationCount}}</view>
-          <view class="bs-label">有效报名</view>
-        </view>
-        <view class="bs-divider"></view>
-        <view class="bs-item">
-          <view class="bs-num text-accent">{{bannerStats.remainingQuota}}</view>
-          <view class="bs-label">剩余名额</view>
-        </view>
+  <!-- Hero -->
+  <view class="hero glass">
+    <view class="hero-glow"></view>
+    <view class="hero-top">
+      <view class="hero-badge"><view class="glow-dot"></view>LIVE · 公益地图</view>
+      <view class="hero-date">{{todayText}}</view>
+    </view>
+    <view class="hero-title">此刻，有人正需要你</view>
+    <view class="hero-sub">发现真实公益活动，让每一次参与都有记录</view>
+    <view class="hero-stats">
+      <view class="hs-item">
+        <view class="hs-num">{{bannerStats.activityCount}}</view>
+        <view class="hs-label">当前活动</view>
+      </view>
+      <view class="hs-line"></view>
+      <view class="hs-item">
+        <view class="hs-num">{{bannerStats.registrationCount}}</view>
+        <view class="hs-label">有效报名</view>
+      </view>
+      <view class="hs-line"></view>
+      <view class="hs-item">
+        <view class="hs-num">{{bannerStats.remainingQuota}}</view>
+        <view class="hs-label">剩余名额</view>
       </view>
     </view>
   </view>
 
+  <!-- 公益资讯 -->
+  <view class="news-block" wx:if="{{newsList.length > 0}}">
+    <view class="speak-head">
+      <view>
+        <view class="speak-title">公益资讯</view>
+        <view class="speak-sub">志愿知识 · 公益故事</view>
+      </view>
+      <view class="speak-more" bindtap="goNews">全部 ›</view>
+    </view>
+    <scroll-view scroll-x class="news-scroll" enhanced show-scrollbar="{{false}}">
+      <view
+        wx:for="{{newsList}}"
+        wx:key="id"
+        class="news-card glass"
+        data-id="{{item.id}}"
+        bindtap="goArticle"
+      >
+        <view class="news-tag">{{item.tag}}</view>
+        <view class="news-title">{{item.title}}</view>
+        <view class="news-meta">{{item.date}} · {{item.readTime}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
   <!-- 筛选 -->
-  <scroll-view scroll-x class="filter-bar">
+  <view class="list-head">
+    <view class="speak-title">公益活动</view>
+    <view class="list-count" wx:if="{{!loading}}">{{filtered.length}} 场</view>
+  </view>
+  <scroll-view scroll-x class="filter-bar" enhanced show-scrollbar="{{false}}">
     <view
       wx:for="{{filters}}"
       wx:key="key"
@@ -42,8 +72,8 @@
 
   <view class="empty glass" wx:elif="{{loadError}}">
     <view class="empty-icon">🌱</view>
-    <view>{{loadError}}</view>
-    <view class="text-mute empty-tip">请检查网络连接后重试</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="empty-tip text-mute">请检查网络连接后重试</view>
     <button class="btn-primary retry-btn" bindtap="loadActivities">重新加载</button>
   </view>
 
@@ -57,20 +87,31 @@
       bindtap="goDetail"
     >
       <view class="act-status {{item.statusTag}}">{{item.statusText}}</view>
-      <view class="act-category">{{item.category}}</view>
-      <view class="act-title">{{item.title}}</view>
+      <view class="act-head">
+        <view class="date-badge">
+          <view class="db-month">{{item.monthText}}</view>
+          <view class="db-day">{{item.dayText}}</view>
+        </view>
+        <view class="act-head-info">
+          <view class="act-category">{{item.category}}</view>
+          <view class="act-title">{{item.title}}</view>
+        </view>
+      </view>
       <view class="act-meta">
         <view class="meta-row">📍 {{item.location}}</view>
-        <view class="meta-row">📅 {{item.date}} · {{item.time}}</view>
+        <view class="meta-row">🕒 {{item.date}} · {{item.time}}</view>
+      </view>
+      <view class="quota-bar">
+        <view class="quota-fill" style="width: {{item.percent}}%"></view>
       </view>
       <view class="act-bottom">
         <view class="act-quota">
-          <text class="text-accent">{{item.enrolled}}</text> / {{item.maxQuota}} 人
+          已报名 <text class="text-accent">{{item.enrolled}}</text> / {{item.maxQuota}} 人
           <text wx:if="{{item.left > 0 && item.left <= 5}}" class="text-accent"> · 剩 {{item.left}}</text>
           <text wx:elif="{{item.left <= 0}}" class="text-dim"> · 已满</text>
         </view>
         <view class="act-btn {{item.left <= 0 ? 'disabled' : ''}}">
-          {{item.left <= 0 ? '名额已满' : '查看详情 →'}}
+          {{item.left <= 0 ? '名额已满' : '查看详情'}}
         </view>
       </view>
     </view>
@@ -79,12 +120,12 @@
   <view class="empty glass" wx:else>
     <view class="empty-icon">🌱</view>
     <block wx:if="{{activities.length === 0}}">
-      <view>暂无公益活动</view>
-      <view class="text-mute empty-tip">暂时没有已发布的活动，欢迎稍后再来</view>
+      <view class="empty-text">暂无公益活动</view>
+      <view class="empty-tip text-mute">暂时没有已发布的活动，欢迎稍后再来</view>
     </block>
     <block wx:else>
-      <view>当前筛选下暂无活动</view>
-      <view class="text-mute empty-tip">可切换其他筛选条件或下拉刷新</view>
+      <view class="empty-text">当前筛选下暂无活动</view>
+      <view class="empty-tip text-mute">可切换其他筛选条件或下拉刷新</view>
     </block>
   </view>
 </view>

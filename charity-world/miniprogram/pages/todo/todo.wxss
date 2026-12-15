@@ -1,0 +1,207 @@
+.profile-card {
+  position: relative;
+  padding: 36rpx 32rpx 30rpx;
+  overflow: hidden;
+}
+
+.pc-glow {
+  position: absolute;
+  top: -140rpx;
+  right: -100rpx;
+  width: 400rpx;
+  height: 400rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(127, 140, 255, 0.22), transparent 66%);
+}
+
+.pc-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 26rpx;
+}
+
+.pc-kicker {
+  font-size: 19rpx;
+  letter-spacing: 3rpx;
+  color: rgba(255, 209, 102, 0.75);
+  margin-bottom: 8rpx;
+}
+
+.pc-title { font-size: 34rpx; font-weight: 700; }
+
+.pc-level {
+  padding: 8rpx 22rpx;
+  border-radius: 24rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1a2236;
+  background: linear-gradient(135deg, #ffe08a, #ff9f1c);
+  box-shadow: 0 8rpx 24rpx rgba(255, 159, 28, 0.3);
+}
+
+.pc-hours {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  margin-bottom: 22rpx;
+}
+
+.hours-num {
+  font-size: 76rpx;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours-unit { font-size: 26rpx; color: rgba(255, 255, 255, 0.6); }
+.hours-label { font-size: 22rpx; color: rgba(255, 255, 255, 0.38); margin-left: 12rpx; }
+
+.progress-wrap { position: relative; z-index: 1; margin-bottom: 28rpx; }
+
+.progress-bar {
+  height: 12rpx;
+  border-radius: 12rpx;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 12rpx;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 12rpx;
+  background: linear-gradient(90deg, #ffe08a, #ff9f1c 65%, #ef476f);
+  transition: width 0.6s ease;
+}
+
+.progress-tip { font-size: 21rpx; color: rgba(255, 255, 255, 0.42); }
+
+.pc-stats {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding-top: 24rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+
+.pc-stat { flex: 1; text-align: center; }
+.pc-stat-num { font-size: 32rpx; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.pc-stat-label { font-size: 21rpx; color: rgba(255, 255, 255, 0.4); margin-top: 4rpx; }
+.pc-line { width: 1rpx; height: 40rpx; background: rgba(255, 255, 255, 0.08); }
+
+.todo-list { display: flex; flex-direction: column; gap: 22rpx; }
+
+.todo-card { padding: 28rpx; }
+
+.todo-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.todo-title {
+  flex: 1;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.todo-title.unavailable { color: rgba(255, 255, 255, 0.4); }
+
+.todo-when {
+  flex-shrink: 0;
+  padding: 6rpx 18rpx;
+  border-radius: 18rpx;
+  font-size: 21rpx;
+  color: #ffd166;
+  background: rgba(255, 209, 102, 0.14);
+}
+
+.meta-row {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 22rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+
+.todo-btn {
+  padding: 12rpx 34rpx;
+  border-radius: 36rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.todo-btn.ghost {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.78);
+}
+.todo-btn.primary {
+  background: linear-gradient(135deg, #ffe08a, #ff9f1c);
+  color: #1a2236;
+  font-weight: 600;
+}
+
+.done-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 26rpx 28rpx;
+}
+
+.done-check {
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  color: #06d6a0;
+  background: rgba(6, 214, 160, 0.14);
+  border: 1rpx solid rgba(6, 214, 160, 0.3);
+}
+
+.done-main { flex: 1; min-width: 0; }
+.done-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.done-meta { font-size: 22rpx; color: rgba(255, 255, 255, 0.42); }
+
+.done-btn {
+  padding: 10rpx 26rpx;
+  border-radius: 30rpx;
+  font-size: 23rpx;
+  color: #ffd166;
+  border: 1rpx solid rgba(255, 209, 102, 0.35);
+  background: rgba(255, 209, 102, 0.1);
+}
+
+.retry-btn {
+  margin: 24rpx auto 0;
+  padding: 16rpx 40rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
+}

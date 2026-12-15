@@ -75,8 +75,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
 /* ============== 顶部导航 ============== */
 #topbar {
-  position: fixed; top: 16px; left: 16px; right: 16px; z-index: 100;
-  display: flex; align-items: center; gap: 24px; padding: 12px 24px;
+  position: fixed; top: 22px; left: 28px; right: 28px; z-index: 100;
+  display: flex; align-items: center; gap: 28px; padding: 14px 28px;
   border-radius: 18px;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -113,20 +113,30 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* ============== 公益地球区 ============== */
 #globe-section {
   position: relative; z-index: 10;
-  min-height: 100vh; padding-top: 120px;
+  min-height: 100vh; padding-top: 140px;
 }
-.globe-overlay { padding: 40px 32px; max-width: 560px; }
-.globe-card { padding: 32px; max-width: 480px; }
-.gc-title { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.globe-overlay { padding: 56px 48px; max-width: 620px; }
+.globe-card { padding: 36px; max-width: 500px; }
+.gc-title { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .gc-badge {
-  padding: 3px 10px; font-size: 10px; font-weight: 700;
+  padding: 4px 12px; font-size: 10px; font-weight: 700;
   background: var(--accent-2); color: #fff; border-radius: 20px; letter-spacing: 1px;
   animation: blink 1.5s ease-in-out infinite;
 }
 @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
-.gc-title h2 { font-size: 24px; font-weight: 700; }
-.gc-desc { color: var(--fg-2); font-size: 14px; margin-bottom: 20px; line-height: 1.7; }
-.gc-legend { display: flex; gap: 16px; }
+.gc-title h2 { font-size: 26px; font-weight: 700; line-height: 1.35; }
+.gc-desc { color: var(--fg-2); font-size: 14px; margin-bottom: 24px; line-height: 1.9; }
+.gc-legend { display: flex; gap: 20px; flex-wrap: wrap; }
+.gc-regions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--glass-border); }
+.gc-regions:empty { display: none; }
+.region-chip {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 20px; font-size: 12px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border);
+  color: var(--fg-1); transition: all 0.3s ease;
+}
+.region-chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+.region-chip b { color: var(--accent); font-weight: 700; }
 .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; }
 .dot-warm { background: var(--accent-warm); box-shadow: 0 0 8px var(--accent-warm); }
@@ -143,6 +153,41 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .gt-name { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
 .gt-meta { font-size: 12px; color: var(--fg-2); margin-bottom: 4px; }
 .gt-quota { font-size: 12px; color: var(--accent); margin-bottom: 12px; }
+
+/* ============== 地区信息面板 ============== */
+#region-panel {
+  position: fixed; right: 32px; top: 124px; z-index: 160;
+  width: 372px; max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 190px);
+  padding: 30px; overflow-y: auto;
+}
+#region-panel.hidden { display: none; }
+.region-close {
+  position: absolute; top: 14px; right: 14px; width: 30px; height: 30px;
+  border-radius: 50%; background: rgba(255,255,255,0.1); font-size: 13px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.3s;
+}
+.region-close:hover { background: rgba(255,255,255,0.2); transform: rotate(90deg); }
+.region-kicker { font-size: 10px; letter-spacing: 3px; color: var(--accent); margin-bottom: 12px; }
+#region-panel h3 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.region-sub { font-size: 12px; color: var(--fg-2); line-height: 1.7; margin-bottom: 20px; }
+.region-stats {
+  display: flex; gap: 28px; padding: 16px 0; margin-bottom: 20px;
+  border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border);
+}
+.region-stat { display: flex; flex-direction: column; gap: 4px; }
+.region-stat b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.region-stat span { font-size: 11px; color: var(--fg-2); letter-spacing: 1px; }
+.region-list { display: flex; flex-direction: column; gap: 14px; }
+.region-item {
+  padding: 16px 18px; border-radius: 12px; cursor: pointer;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border);
+  transition: all 0.3s ease;
+}
+.region-item:hover { border-color: var(--accent); transform: translateX(-3px); }
+.region-item h4 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.region-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--fg-2); }
+.region-empty { padding: 24px 16px; text-align: center; font-size: 13px; color: var(--fg-2); border: 1px dashed var(--glass-border); border-radius: 12px; }
 
 /* ============== 通用按钮 ============== */
 .btn {
@@ -164,19 +209,19 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* ============== 活动日历区 ============== */
 #activities-section {
   position: relative; z-index: 10;
-  padding: 80px 32px 40px;
+  padding: 120px 48px 72px;
   background: linear-gradient(to bottom, transparent, var(--bg-1) 10%);
 }
 .section-head {
   display: flex; justify-content: space-between; align-items: flex-end;
-  max-width: 1200px; margin: 0 auto 32px; flex-wrap: wrap; gap: 20px;
+  max-width: 1280px; margin: 0 auto 44px; flex-wrap: wrap; gap: 24px;
 }
 .section-tag {
-  display: inline-block; padding: 3px 10px; font-size: 11px;
+  display: inline-block; padding: 4px 12px; font-size: 11px;
   background: rgba(255,209,102,0.15); color: var(--accent);
-  border-radius: 20px; letter-spacing: 2px; margin-bottom: 10px;
+  border-radius: 20px; letter-spacing: 2px; margin-bottom: 14px;
 }
-.section-head h2 { font-size: 28px; font-weight: 700; }
+.section-head h2 { font-size: 32px; font-weight: 700; line-height: 1.3; }
 .filter-tabs { display: flex; gap: 6px; }
 .filter-btn {
   padding: 8px 18px; font-size: 13px; border-radius: 20px;
@@ -189,8 +234,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 
 .activities-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 20px; max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 28px; max-width: 1280px; margin: 0 auto;
 }
 .activity-state {
   grid-column: 1 / -1; min-width: 0; max-width: 100%;
@@ -203,7 +248,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .activity-state.activity-error { border-color: rgba(239, 71, 111, 0.35); }
 .activity-state.activity-error h3 { color: var(--accent-2); }
 .activity-card {
-  position: relative; padding: 24px;
+  position: relative; padding: 28px;
   border-radius: var(--radius-md);
   background: var(--glass-bg);
   backdrop-filter: blur(20px) saturate(180%);
@@ -297,15 +342,15 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* ============== 关于区 ============== */
 #about-section {
   position: relative; z-index: 10;
-  padding: 80px 32px;
+  padding: 104px 48px;
   background: var(--bg-1);
 }
 .about-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 20px; max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 28px; max-width: 1280px; margin: 0 auto;
 }
 .about-card {
-  padding: 32px; border-radius: var(--radius-md);
+  padding: 36px; border-radius: var(--radius-md);
   background: var(--glass-bg); border: 1px solid var(--glass-border);
   text-align: center; transition: all 0.4s ease;
 }
@@ -315,10 +360,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .about-card p { font-size: 13px; color: var(--fg-2); line-height: 1.7; }
 
 /* ============== 页脚 ============== */
-#footer { position: relative; z-index: 10; padding: 40px 32px; background: var(--bg-2); }
+#footer { position: relative; z-index: 10; padding: 56px 48px; background: var(--bg-2); }
 .footer-inner {
   display: flex; justify-content: space-between; align-items: center;
-  max-width: 1200px; margin: 0 auto; flex-wrap: wrap; gap: 16px;
+  max-width: 1280px; margin: 0 auto; flex-wrap: wrap; gap: 20px;
 }
 .footer-brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
 .footer-links { display: flex; gap: 20px; }
@@ -328,18 +373,30 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
 /* ============== 响应式 ============== */
 @media (max-width: 768px) {
-  #topbar { padding: 10px 16px; gap: 12px; }
+  #topbar { padding: 10px 16px; gap: 12px; top: 12px; left: 12px; right: 12px; }
   .nav-links { display: none; }
   .nav-stats { gap: 12px; }
   .stat-num { font-size: 14px; }
-  #globe-section { padding-top: 100px; }
-  .globe-overlay { padding: 20px; }
-  .section-head h2 { font-size: 22px; }
+  #globe-section { padding-top: 108px; }
+  .globe-overlay { padding: 24px 20px; max-width: none; }
+  .globe-card { padding: 28px 24px; max-width: none; }
+  .gc-desc { line-height: 1.85; }
+  #region-panel {
+    top: auto; bottom: 20px; right: 16px; left: 16px; width: auto;
+    max-height: 58vh; padding: 26px 22px;
+  }
+  #activities-section { padding: 88px 20px 56px; }
+  .section-head { margin-bottom: 32px; }
+  .section-head h2 { font-size: 24px; }
   .filter-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .activities-grid { grid-template-columns: minmax(0, 1fr); }
+  .activities-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .activity-card { padding: 24px; }
   .activity-state { padding: 36px 16px; }
   .qr-content { flex-direction: column; text-align: center; }
   .qr-right { width: 100%; min-width: 0; }
   #qr-image, .qr-status { width: min(220px, 100%); }
   .modal-card { padding: 24px; }
+  #about-section { padding: 72px 20px; }
+  .about-card { padding: 28px; }
+  #footer { padding: 40px 20px; }
 }
