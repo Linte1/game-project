@@ -5,7 +5,6 @@
   </view>
 
   <view class="empty glass" wx:elif="{{error}}">
-    <view class="empty-icon">📜</view>
     <view class="empty-text">{{error}}</view>
     <view class="empty-tip text-mute">完成活动签到后即可领取</view>
     <button class="btn-primary retry-btn" bindtap="goTodo">返回待办</button>

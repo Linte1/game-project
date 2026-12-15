@@ -1,83 +1,80 @@
 /* 星心汇小程序 全局样式 */
 page {
-  --bg-0: #070b14;
-  --bg-1: #0e1424;
-  --bg-2: #151d31;
-  --gold: #ffd166;
-  --gold-deep: #ff9f1c;
-  --mint: #06d6a0;
-  --violet: #7f8cff;
-  --rose: #ef476f;
-  --text-1: #ffffff;
-  --text-2: rgba(255, 255, 255, 0.62);
-  --text-3: rgba(255, 255, 255, 0.38);
-  --line: rgba(255, 255, 255, 0.1);
+  --bg: #0a0d14;
+  --surface: #12161f;
+  --surface-2: #171c28;
+  --gold: #e8c46a;
+  --gold-soft: rgba(232, 196, 106, 0.12);
+  --gold-line: rgba(232, 196, 106, 0.28);
+  --mint: #3fbf9b;
+  --violet: #8a93c9;
+  --rose: #d8697e;
+  --text-1: rgba(255, 255, 255, 0.92);
+  --text-2: rgba(255, 255, 255, 0.64);
+  --text-3: rgba(255, 255, 255, 0.42);
+  --text-4: rgba(255, 255, 255, 0.28);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
 
-  background:
-    radial-gradient(circle at 82% 6%, rgba(127, 140, 255, 0.16), transparent 42%),
-    radial-gradient(circle at 6% 92%, rgba(255, 159, 28, 0.1), transparent 45%),
-    linear-gradient(180deg, #070b14 0%, #101a2e 62%, #0b1120 100%);
-  background-attachment: fixed;
+  background: #0a0d14;
   color: var(--text-1);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 28rpx;
-  line-height: 1.6;
+  line-height: 1.62;
   min-height: 100vh;
 }
 
-/* 玻璃卡片 */
+/* 卡片：实心面 + 顶部内高光，替代原来的半透明玻璃 */
 .glass {
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.035));
-  backdrop-filter: blur(24rpx);
-  border: 1rpx solid rgba(255, 255, 255, 0.12);
-  border-radius: 30rpx;
-  box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.28);
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  border-radius: 24rpx;
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.05), 0 8rpx 24rpx rgba(0, 0, 0, 0.35);
 }
 
-/* 主按钮 */
+/* 主按钮：实心金，去掉渐变与彩色投影 */
 .btn-primary {
-  background: linear-gradient(135deg, #ffe08a, #ff9f1c);
-  color: #1a2236;
+  background: var(--gold);
+  color: #10141c;
   font-weight: 600;
-  border-radius: 48rpx;
-  padding: 20rpx 48rpx;
-  font-size: 30rpx;
-  box-shadow: 0 10rpx 32rpx rgba(255, 159, 28, 0.32);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: none;
+  border-radius: 16rpx;
+  padding: 20rpx 44rpx;
+  font-size: 29rpx;
+  transition: opacity 0.15s ease;
 }
 
 .btn-primary:active {
-  transform: scale(0.97);
-  box-shadow: 0 6rpx 18rpx rgba(255, 159, 28, 0.28);
+  opacity: 0.82;
 }
 
 .btn-ghost {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1rpx solid rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.85);
-  border-radius: 48rpx;
-  padding: 20rpx 48rpx;
-  font-size: 30rpx;
+  background: transparent;
+  border: 1rpx solid var(--line-strong);
+  color: var(--text-2);
+  border-radius: 16rpx;
+  padding: 20rpx 44rpx;
+  font-size: 29rpx;
 }
 
 .btn-ghost:active {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* 标签 */
 .tag {
   display: inline-block;
-  padding: 6rpx 18rpx;
-  border-radius: 20rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 8rpx;
   font-size: 22rpx;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-2);
 }
 
-.tag-warm { background: rgba(255, 159, 28, 0.2); color: #ff9f1c; }
-.tag-urgent { background: rgba(239, 71, 111, 0.2); color: #ef476f; }
-.tag-cool { background: rgba(127, 140, 255, 0.2); color: #7f8cff; }
-.tag-accent { background: rgba(255, 209, 102, 0.2); color: #ffd166; }
+.tag-warm { background: var(--gold-soft); color: var(--gold); }
+.tag-urgent { background: rgba(216, 105, 126, 0.14); color: var(--rose); }
+.tag-cool { background: rgba(138, 147, 201, 0.16); color: var(--violet); }
+.tag-accent { background: var(--gold-soft); color: var(--gold); }
 
 /* 通用间距 */
 .page { padding: 32rpx; box-sizing: border-box; }
@@ -87,14 +84,14 @@ page {
 .flex-col { display: flex; flex-direction: column; }
 .flex-1 { flex: 1; }
 
-.text-accent { color: #ffd166; }
-.text-dim { color: rgba(255, 255, 255, 0.55); }
-.text-mute { color: rgba(255, 255, 255, 0.35); }
+.text-accent { color: var(--gold); }
+.text-dim { color: var(--text-2); }
+.text-mute { color: var(--text-3); }
 
 /* 分割线 */
 .divider {
   height: 1rpx;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--line);
   margin: 24rpx 0;
 }
 
@@ -102,11 +99,10 @@ page {
 .empty {
   text-align: center;
   padding: 100rpx 32rpx;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-3);
 }
 
-.empty-icon { font-size: 64rpx; margin-bottom: 20rpx; }
-.empty-text { font-size: 28rpx; color: rgba(255, 255, 255, 0.62); }
+.empty-text { font-size: 28rpx; color: var(--text-2); }
 .empty-tip { font-size: 24rpx; margin-top: 12rpx; }
 
 /* 区块标题 */
@@ -118,15 +114,14 @@ page {
 }
 
 .section-title { font-size: 32rpx; font-weight: 700; letter-spacing: 1rpx; }
-.section-sub { font-size: 22rpx; color: rgba(255, 255, 255, 0.4); }
+.section-sub { font-size: 22rpx; color: var(--text-3); }
 
-/* 装饰性光点 */
+/* 装饰性光点：实心小点，不再发光 */
 .glow-dot {
-  width: 12rpx;
-  height: 12rpx;
+  width: 10rpx;
+  height: 10rpx;
   border-radius: 50%;
-  background: #ffd166;
-  box-shadow: 0 0 16rpx rgba(255, 209, 102, 0.9);
+  background: var(--gold);
 }
 
 /* 加载动画 */
@@ -142,7 +137,7 @@ page {
   width: 48rpx;
   height: 48rpx;
   border: 4rpx solid rgba(255, 255, 255, 0.1);
-  border-top-color: #ffd166;
+  border-top-color: var(--gold);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

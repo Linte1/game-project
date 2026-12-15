@@ -1,6 +1,5 @@
 <view class="page">
   <view class="head-card glass">
-    <view class="head-icon">🛡️</view>
     <view class="head-title">志愿服务证书核验</view>
     <view class="head-sub">输入证书上的编号，查询该证书是否由星心汇真实签发</view>
   </view>

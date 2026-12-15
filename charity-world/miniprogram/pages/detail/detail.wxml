@@ -1,8 +1,6 @@
 <view class="page detail-page" wx:if="{{activity && !loading && !loadError}}">
   <!-- 头图 -->
   <view class="hero">
-    <view class="hero-glow"></view>
-    <view class="hero-glyph">{{activity.glyph}}</view>
     <view class="hero-top">
       <view class="status-badge {{activity.statusTag}}">{{activity.statusText}}</view>
       <view class="cat-tag">{{activity.category}}</view>
@@ -31,7 +29,6 @@
   <!-- 关键信息 -->
   <view class="info-card glass">
     <view class="info-row" bindtap="openLocation">
-      <view class="info-icon">📍</view>
       <view class="info-content">
         <view class="info-label">活动地点</view>
         <view class="info-value">{{activity.location}}</view>
@@ -39,14 +36,12 @@
       <view class="info-action">导航 ›</view>
     </view>
     <view class="info-row">
-      <view class="info-icon">📅</view>
       <view class="info-content">
         <view class="info-label">活动时间</view>
         <view class="info-value">{{activity.date}} · {{activity.time}}</view>
       </view>
     </view>
     <view class="info-row">
-      <view class="info-icon">👥</view>
       <view class="info-content">
         <view class="info-label">招募人数</view>
         <view class="info-value">
@@ -56,14 +51,12 @@
       </view>
     </view>
     <view class="info-row">
-      <view class="info-icon">🏢</view>
       <view class="info-content">
         <view class="info-label">主办单位</view>
         <view class="info-value">{{activity.organizer}}</view>
       </view>
     </view>
     <view class="info-row" wx:if="{{activity.phone}}" bindtap="makeCall">
-      <view class="info-icon">📞</view>
       <view class="info-content">
         <view class="info-label">联系电话</view>
         <view class="info-value text-accent">{{activity.phone}}</view>
@@ -83,14 +76,8 @@
 
   <!-- 底部操作栏 -->
   <view class="bottom-bar">
-    <view class="bar-item" bindtap="openLocation">
-      <view class="bar-icon">🧭</view>
-      <view class="bar-text">导航</view>
-    </view>
-    <button class="bar-item bar-btn" open-type="share">
-      <view class="bar-icon">↗</view>
-      <view class="bar-text">分享</view>
-    </button>
+    <view class="bar-item" bindtap="openLocation">导航</view>
+    <button class="bar-item bar-btn" open-type="share">分享</button>
     <button
       wx:if="{{!enrolled && quotaLeft > 0}}"
       class="bar-main"
@@ -112,7 +99,6 @@
 </view>
 
 <view class="empty glass detail-state" wx:else>
-  <view class="empty-icon">🌱</view>
   <view>{{loadError || '活动加载失败，请稍后重试'}}</view>
   <button class="btn-primary retry-btn" bindtap="retryLoad">重新加载</button>
 </view>

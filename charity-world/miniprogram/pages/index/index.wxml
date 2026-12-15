@@ -1,7 +1,6 @@
 <view class="page">
   <!-- Hero -->
   <view class="hero glass">
-    <view class="hero-glow"></view>
     <view class="hero-top">
       <view class="hero-badge"><view class="glow-dot"></view>LIVE · 公益地图</view>
       <view class="hero-date">{{todayText}}</view>
@@ -57,7 +56,6 @@
   </view>
   <!-- 搜索 -->
   <view class="search-box glass">
-    <view class="search-icon">🔍</view>
     <input
       class="search-field"
       value="{{keyword}}"
@@ -85,7 +83,6 @@
   </view>
 
   <view class="empty glass" wx:elif="{{loadError}}">
-    <view class="empty-icon">🌱</view>
     <view class="empty-text">{{loadError}}</view>
     <view class="empty-tip text-mute">请检查网络连接后重试</view>
     <button class="btn-primary retry-btn" bindtap="loadActivities">重新加载</button>
@@ -112,8 +109,8 @@
         </view>
       </view>
       <view class="act-meta">
-        <view class="meta-row">📍 {{item.location}}</view>
-        <view class="meta-row">🕒 {{item.date}} · {{item.time}}</view>
+        <view class="meta-row">{{item.location}}</view>
+        <view class="meta-row">{{item.date}} · {{item.time}}</view>
       </view>
       <view class="quota-bar">
         <view class="quota-fill" style="width: {{item.percent}}%"></view>
@@ -132,7 +129,6 @@
   </view>
 
   <view class="empty glass" wx:else>
-    <view class="empty-icon">🌱</view>
     <block wx:if="{{activities.length === 0}}">
       <view class="empty-text">暂无公益活动</view>
       <view class="empty-tip text-mute">暂时没有已发布的活动，欢迎稍后再来</view>

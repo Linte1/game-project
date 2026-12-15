@@ -54,19 +54,19 @@
 }
 
 .cc-btn {
-  padding: 10rpx 24rpx;
-  border-radius: 30rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 8rpx;
   font-size: 23rpx;
-  color: rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  color: var(--text-2);
+  background: transparent;
+  border: 1rpx solid var(--line-strong);
 }
 
 .cc-btn.accent {
-  color: #1a2236;
+  color: #10141c;
   font-weight: 600;
-  background: linear-gradient(135deg, #ffe08a, #ff9f1c);
-  border-color: transparent;
+  background: var(--gold);
+  border-color: var(--gold);
 }
 
 .cert-actions .btn-ghost,

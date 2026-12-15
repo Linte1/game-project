@@ -14,6 +14,5 @@
 </view>
 
 <view class="empty glass" wx:elif="{{notFound}}">
-  <view class="empty-icon">📄</view>
   <view class="empty-text">文章不存在或已下线</view>
 </view>

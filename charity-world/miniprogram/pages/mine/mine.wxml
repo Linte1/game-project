@@ -1,10 +1,9 @@
 <view class="page" wx:if="{{!loading}}">
   <!-- 用户卡片 -->
   <view class="user-card glass">
-    <view class="user-bg"></view>
     <view class="user-info">
       <image class="avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill" wx:if="{{userInfo && userInfo.avatarUrl}}"></image>
-      <view class="avatar placeholder" wx:else><text>👤</text></view>
+      <view class="avatar placeholder" wx:else><text>志</text></view>
       <view class="user-detail">
         <view class="user-name">{{userInfo ? (userInfo.nickName || '志愿者') : '未登录'}}</view>
         <view class="user-sub">
@@ -40,14 +39,12 @@
   </view>
 
   <view class="empty glass" wx:if="{{needLogin}}">
-    <view class="empty-icon">🔒</view>
     <view class="empty-text">登录后查看你的公益记录</view>
     <view class="empty-tip text-mute">报名记录与你的微信账号绑定，设置资料后即可恢复查看</view>
     <button class="btn-primary retry-btn" bindtap="openProfileModal">去登录</button>
   </view>
 
   <view class="empty glass" wx:if="{{loadError}}">
-    <view class="empty-icon">🌱</view>
     <view class="empty-text">{{loadError}}</view>
     <button class="btn-primary retry-btn" bindtap="loadMyData">重新加载</button>
   </view>
@@ -77,7 +74,7 @@
   <!-- 功能入口 -->
   <view class="menu-card glass">
     <view class="menu-item" bindtap="goTodo">
-      <view class="menu-icon">🗂️</view>
+      <view class="menu-icon">待</view>
       <view class="menu-main">
         <view class="menu-label">我的报名与待办</view>
         <view class="menu-desc">查看报名进度、签到与证书</view>
@@ -85,7 +82,7 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goNews">
-      <view class="menu-icon">📖</view>
+      <view class="menu-icon">报</view>
       <view class="menu-main">
         <view class="menu-label">公益资讯</view>
         <view class="menu-desc">志愿知识与公益故事</view>
@@ -93,7 +90,7 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goVerify">
-      <view class="menu-icon">🛡️</view>
+      <view class="menu-icon">验</view>
       <view class="menu-main">
         <view class="menu-label">证书核验</view>
         <view class="menu-desc">输入编号查询证书真伪</view>
@@ -101,7 +98,7 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goWebsite">
-      <view class="menu-icon">🌐</view>
+      <view class="menu-icon">网</view>
       <view class="menu-main">
         <view class="menu-label">星心汇官网</view>
         <view class="menu-desc">在地球上看全国公益地图</view>
@@ -109,17 +106,17 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="openSettings">
-      <view class="menu-icon">⚙️</view>
+      <view class="menu-icon">设</view>
       <view class="menu-label">设置</view>
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="switchAccount">
-      <view class="menu-icon">🔄</view>
+      <view class="menu-icon">换</view>
       <view class="menu-label">切换账号</view>
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item logout-item" wx:if="{{userInfo}}" bindtap="logout">
-      <view class="menu-icon">🚪</view>
+      <view class="menu-icon">退</view>
       <view class="menu-label">退出登录</view>
       <view class="menu-arrow">›</view>
     </view>
@@ -139,7 +136,7 @@
           <view class="profile-label">头像</view>
           <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
             <image wx:if="{{formAvatar}}" class="avatar" src="{{formAvatar}}" mode="aspectFill"></image>
-            <view wx:else class="avatar placeholder"><text>👤</text></view>
+            <view wx:else class="avatar placeholder"><text>志</text></view>
           </button>
         </view>
         <view class="profile-edit-row">

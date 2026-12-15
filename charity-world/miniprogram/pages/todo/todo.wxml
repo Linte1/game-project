@@ -5,14 +5,12 @@
   </view>
 
   <view class="empty glass" wx:elif="{{needLogin}}">
-    <view class="empty-icon">🔒</view>
     <view class="empty-text">登录后查看你的公益档案</view>
     <view class="empty-tip text-mute">报名记录与微信账号绑定，在「我的」设置资料后即可查看</view>
     <button class="btn-primary retry-btn" bindtap="goMine">去登录</button>
   </view>
 
   <view class="empty glass" wx:elif="{{loadError}}">
-    <view class="empty-icon">🌱</view>
     <view class="empty-text">{{loadError}}</view>
     <view class="empty-tip text-mute">请检查网络后重试</view>
     <button class="btn-primary retry-btn" bindtap="loadData">重新加载</button>
@@ -21,7 +19,6 @@
   <block wx:else>
     <!-- 公益档案 -->
     <view class="profile-card glass">
-      <view class="pc-glow"></view>
       <view class="pc-head">
         <view>
           <view class="pc-kicker">MY VOLUNTEER FILE</view>
@@ -82,8 +79,8 @@
           <view class="todo-when">{{item.whenText}}</view>
         </view>
         <view class="todo-meta">
-          <view class="meta-row">📅 {{item.date}} · {{item.time}}</view>
-          <view class="meta-row">📍 {{item.location}}</view>
+          <view class="meta-row">{{item.date}} · {{item.time}}</view>
+          <view class="meta-row">{{item.location}}</view>
         </view>
         <view class="todo-actions">
           <button class="todo-btn ghost" data-id="{{item.id}}" disabled="{{submitting}}" bindtap="cancelReg">取消报名</button>
@@ -99,7 +96,6 @@
     </view>
 
     <view class="empty glass" wx:else>
-      <view class="empty-icon">🗓️</view>
       <view class="empty-text">暂无待参加的安排</view>
       <view class="empty-tip text-mute">去活动页挑一场感兴趣的公益行动吧</view>
       <button class="btn-primary retry-btn" bindtap="goIndex">去报名</button>
@@ -123,7 +119,6 @@
     </view>
 
     <view class="empty glass" wx:else>
-      <view class="empty-icon">🌾</view>
       <view class="empty-text">还没有完成记录</view>
       <view class="empty-tip text-mute">完成签到后，可在此领取电子证书</view>
     </view>

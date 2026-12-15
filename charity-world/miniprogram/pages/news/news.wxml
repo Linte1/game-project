@@ -1,6 +1,5 @@
 <view class="page">
   <view class="news-hero glass">
-    <view class="news-hero-glow"></view>
     <view class="news-kicker">CHARITY JOURNAL</view>
     <view class="news-hero-title">公益资讯与志愿知识</view>
     <view class="news-hero-sub">了解公益，才能更好地参与公益</view>

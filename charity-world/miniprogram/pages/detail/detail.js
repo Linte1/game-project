@@ -1,17 +1,6 @@
 // pages/detail/detail.js
 const app = getApp();
 
-const CATEGORY_GLYPH = {
-  环保: '🌿',
-  敬老: '🧡',
-  助老: '🧡',
-  助学: '📚',
-  助残: '🤝',
-  社区服务: '🏘️',
-  义诊: '🩺',
-  文化: '🎭'
-};
-
 Page({
   data: {
     activity: null,
@@ -113,7 +102,6 @@ Page({
           maxQuota,
           left: quotaLeft,
           percent: maxQuota > 0 ? Math.min(100, Math.round((enrolledCount / maxQuota) * 100)) : 0,
-          glyph: CATEGORY_GLYPH[activity.category] || '🌱',
           statusTag,
           statusText
         },
