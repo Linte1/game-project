@@ -57,7 +57,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 #globe {
   position: fixed; inset: 0; z-index: 0;
   width: 100%; height: 100%;
-  touch-action: none;
+  /* 允许纵向滑动翻页，横向拖动旋转地球 */
+  touch-action: pan-y;
   cursor: grab;
 }
 #globe.dragging { cursor: grabbing; }
@@ -117,10 +118,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 #globe-section {
   position: relative; z-index: 10;
   min-height: 100vh; padding-top: 140px;
+  /* 让地球画布可以接收拖拽与点击 */
+  pointer-events: none;
 }
-.globe-overlay { padding: 56px 48px; max-width: 620px; }
+.globe-overlay { padding: 56px 48px; max-width: 620px; pointer-events: none; }
 .globe-card {
   position: relative; padding: 36px; max-width: 500px;
+  pointer-events: auto;
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease, padding 0.4s ease;
   transform-origin: top left;
 }
@@ -171,7 +175,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
 /* 地球提示气泡 */
 #globe-tooltip {
-  position: fixed; z-index: 150; pointer-events: auto;
+  position: fixed; z-index: 150; pointer-events: none;
   padding: 16px; min-width: 200px; max-width: 260px;
   transform: translate(-50%, -110%);
 }
@@ -192,12 +196,31 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 #globe-empty-tip.hidden { opacity: 0; visibility: hidden; }
 #globe-empty-tip b { color: var(--accent); }
 
+/* 移动端下滑提示 */
+#scroll-hint {
+  display: none;
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  z-index: 150; pointer-events: none;
+  padding: 8px 18px; border-radius: 20px;
+  font-size: 12px; color: rgba(255, 255, 255, 0.6);
+  background: rgba(10, 14, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  animation: hintFloat 2.2s ease-in-out infinite;
+}
+#scroll-hint span { color: var(--accent); }
+@keyframes hintFloat {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.75; }
+  50% { transform: translate(-50%, 6px); opacity: 1; }
+}
+
 /* ============== 地区信息面板 ============== */
 #region-panel {
   position: fixed; right: 32px; top: 124px; z-index: 160;
   width: 372px; max-width: calc(100vw - 40px);
   max-height: calc(100vh - 190px);
   padding: 30px; overflow-y: auto;
+  pointer-events: auto;
 }
 #region-panel.hidden { display: none; }
 .region-close {
@@ -416,8 +439,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .nav-stats { gap: 12px; }
   .stat-num { font-size: 14px; }
   #globe-section { padding-top: 108px; }
-  .globe-overlay { padding: 24px 20px; max-width: none; }
+  .globe-overlay { padding: 16px 14px 0; max-width: none; }
   .globe-card { padding: 28px 24px; max-width: none; }
+  .globe-card.is-collapsed { max-width: 168px; padding: 10px 14px; }
+  #scroll-hint { display: block; }
   .gc-desc { line-height: 1.85; }
   #region-panel {
     top: auto; bottom: 20px; right: 16px; left: 16px; width: auto;

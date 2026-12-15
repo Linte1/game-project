@@ -183,7 +183,9 @@ function createGlobe() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 0, 8);
+  // 手机端适当拉远镜头，避免地球显得拥挤
+  let baseCamZ = window.innerWidth < 768 ? 10.8 : 8;
+  camera.position.set(0, 0, baseCamZ);
 
   // ========== 地球 ==========
   const globeGroup = new THREE.Group();
@@ -639,7 +641,8 @@ function createGlobe() {
   let downPos = { x: 0, y: 0 };
   let rotY = THREE.MathUtils.degToRad(165), rotX = 0;
   let targetRotY = rotY, targetRotX = 0;
-  let targetCamZ = 8;
+  let targetCamZ = baseCamZ;
+  let pointerDownOnCanvas = false;
 
   // 把指定活动所在的经纬度转到镜头前，并拉近视角
   function focusActivity(activity) {
@@ -656,17 +659,18 @@ function createGlobe() {
 
     targetRotY = y;
     targetRotX = euler.x;
-    targetCamZ = 5.7;
+    targetCamZ = baseCamZ * 0.74;
     autoRotate = false;
     idleTime = -4;
   }
 
   function resetView() {
-    targetCamZ = 8;
+    targetCamZ = baseCamZ;
   }
 
   function onPointerDown(e) {
     isDragging = true;
+    pointerDownOnCanvas = true;
     prevMouse.x = e.clientX;
     prevMouse.y = e.clientY;
     downPos.x = e.clientX;
@@ -731,9 +735,11 @@ function createGlobe() {
       }, 2400);
     }
 
-    // 区分拖拽与点击：位移很小时视为点击
+    // 区分拖拽与点击：位移很小时视为点击（以按下时是否在地球上为准）
     const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-    if (moved > 6 || e.target !== canvas) return;
+    const startedOnCanvas = pointerDownOnCanvas;
+    pointerDownOnCanvas = false;
+    if (moved > 6 || !startedOnCanvas) return;
 
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -827,6 +833,13 @@ function createGlobe() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+
+    const nextBase = w < 768 ? 10.8 : 8;
+    if (nextBase !== baseCamZ) {
+      const atBase = Math.abs(camera.position.z - baseCamZ) < 0.3;
+      baseCamZ = nextBase;
+      if (atBase) targetCamZ = baseCamZ;
+    }
   }
   window.addEventListener('resize', resize);
 
@@ -1180,6 +1193,10 @@ window.addEventListener('load', async () => {
     try {
       setupNav();
       setupRegionPanel();
+      // 手机端默认收起介绍卡，让地球完整露出
+      if (window.innerWidth <= 768) {
+        document.querySelector('.globe-card')?.classList.add('is-collapsed');
+      }
     } catch (error) {
       console.error('导航初始化失败：', error);
     }
