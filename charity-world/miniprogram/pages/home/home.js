@@ -1,14 +1,6 @@
 // pages/home/home.js
 const app = getApp();
 
-const LEVELS = [
-  { name: '见习志愿者', min: 0 },
-  { name: '一星志愿者', min: 10 },
-  { name: '二星志愿者', min: 30 },
-  { name: '三星志愿者', min: 60 },
-  { name: '金牌志愿者', min: 100 }
-];
-
 const WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
 const DAY_LIMIT = 4;
 
@@ -49,35 +41,6 @@ function buildWeekDays() {
   return days;
 }
 
-function calcHours(timeText) {
-  const match = /(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/.exec(String(timeText || ''));
-  if (!match) return 2;
-  const minutes = (Number(match[3]) * 60 + Number(match[4])) - (Number(match[1]) * 60 + Number(match[2]));
-  if (!Number.isFinite(minutes) || minutes <= 0) return 2;
-  return Math.round((minutes / 60) * 10) / 10;
-}
-
-function buildGrowth(hours) {
-  let current = LEVELS[0];
-  let next = null;
-  LEVELS.forEach((level, index) => {
-    if (hours >= level.min) {
-      current = level;
-      next = LEVELS[index + 1] || null;
-    }
-  });
-  const span = next ? next.min - current.min : 0;
-  const done = next ? hours - current.min : 0;
-  return {
-    logged: true,
-    hours: Math.round(hours * 10) / 10,
-    levelName: current.name,
-    nextName: next ? next.name : '',
-    toNext: next ? Math.round((next.min - hours) * 10) / 10 : 0,
-    progress: next ? Math.max(0, Math.min(100, Math.round((done / span) * 100))) : 100
-  };
-}
-
 Page({
   data: {
     todayText: formatToday(),
@@ -94,26 +57,16 @@ Page({
       registrationCount: 0,
       remainingQuota: 0,
       cityCount: 0
-    },
-    growth: {
-      logged: false,
-      hours: 0,
-      levelName: LEVELS[0].name,
-      nextName: LEVELS[1].name,
-      toNext: LEVELS[1].min,
-      progress: 0
     }
   },
 
   onLoad() {
     this.loadActivities();
-    this.loadGrowth();
   },
 
   onShow() {
     if (!this.data.loading) {
       this.loadActivities();
-      this.loadGrowth();
     }
   },
 
@@ -196,39 +149,6 @@ Page({
     }
   },
 
-  // 首页成长条：登录态静默加载，失败不影响主流程
-  async loadGrowth() {
-    if (!app.globalData.cloudAvailable || !wx.cloud) return;
-    try {
-      const res = await wx.cloud.callFunction({ name: 'my_registrations', data: {} });
-      const result = res.result;
-      if (!result || result.code !== 200) return;
-
-      const payload = result.data || {};
-      if (!payload.userInfo) {
-        this.setData({
-          growth: {
-            logged: false,
-            hours: 0,
-            levelName: LEVELS[0].name,
-            nextName: LEVELS[1].name,
-            toNext: LEVELS[1].min,
-            progress: 0
-          }
-        });
-        return;
-      }
-
-      const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
-      const hours = registrations.reduce((sum, item) => {
-        return item.status === 'checked_in' ? sum + calcHours(item.time) : sum;
-      }, 0);
-      this.setData({ growth: buildGrowth(hours) });
-    } catch (err) {
-      console.error('[Home] 加载成长数据失败:', err);
-    }
-  },
-
   tapDay(e) {
     this.applyDay(e.currentTarget.dataset.date);
   },
@@ -255,10 +175,6 @@ Page({
     wx.switchTab({ url: '/pages/index/index' });
   },
 
-  goMine() {
-    wx.switchTab({ url: '/pages/mine/mine' });
-  },
-
   // 官网无备案，只能复制链接在浏览器打开
   goWebsite() {
     wx.setClipboardData({
@@ -270,7 +186,6 @@ Page({
   async onPullDownRefresh() {
     try {
       await this.loadActivities();
-      await this.loadGrowth();
     } finally {
       wx.stopPullDownRefresh();
     }

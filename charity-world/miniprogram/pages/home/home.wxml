@@ -90,30 +90,6 @@
     </view>
   </view>
 
-  <!-- 我的成长 -->
-  <view class="grow-card glass">
-    <block wx:if="{{growth.logged}}">
-      <view class="grow-head">
-        <view class="block-title">我的成长</view>
-        <view class="grow-level">{{growth.levelName}}</view>
-      </view>
-      <view class="grow-hours">
-        <text class="grow-num">{{growth.hours}}</text>
-        <text class="grow-unit">小时公益时长</text>
-      </view>
-      <view class="grow-bar">
-        <view class="grow-fill" style="width: {{growth.progress}}%"></view>
-      </view>
-      <view class="grow-tip" wx:if="{{growth.nextName}}">再积 {{growth.toNext}} 小时晋升 {{growth.nextName}}</view>
-      <view class="grow-tip" wx:else>已达最高等级，感谢你的长期投入</view>
-    </block>
-    <block wx:else>
-      <view class="block-title">我的成长</view>
-      <view class="grow-guest">设置资料后，这里会记录你的公益时长与等级</view>
-      <view class="grow-btn" bindtap="goMine">去登录</view>
-    </block>
-  </view>
-
   <!-- 公益地图入口 -->
   <view class="map-card" bindtap="goWebsite">
     <view class="map-grid">

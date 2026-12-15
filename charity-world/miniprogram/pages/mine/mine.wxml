@@ -10,12 +10,30 @@
           <view class="level-chip">{{levelName}}</view>
         </view>
         <view class="user-sub">
-          <text class="text-dim sub-text">累计 {{hours}} 小时公益时长</text>
+          <text class="sub-text">{{userInfo ? '已参与 ' + stats.checkedInCount + ' 次志愿活动' : '设置资料后同步公益记录'}}</text>
         </view>
       </view>
       <button class="profile-btn" bindtap="openProfileModal">{{userInfo ? '更新' : '登录'}}</button>
     </view>
     <view class="user-quote">每一次行动，都让世界多了一点温柔</view>
+  </view>
+
+  <!-- 我的成长 -->
+  <view class="grow-card glass" wx:if="{{!needLogin && !loadError}}">
+    <view class="grow-head">
+      <view class="grow-title">我的成长</view>
+      <view class="grow-percent">{{progress}}%</view>
+    </view>
+    <view class="grow-hours">
+      <text class="grow-num">{{hours}}</text>
+      <text class="grow-unit">小时</text>
+      <text class="grow-note">累计公益时长</text>
+    </view>
+    <view class="grow-bar">
+      <view class="grow-fill" style="width: {{progress}}%"></view>
+    </view>
+    <view class="grow-tip" wx:if="{{nextName}}">再积 {{toNext}} 小时晋升 {{nextName}}</view>
+    <view class="grow-tip" wx:else>已达最高等级，感谢你的长期投入</view>
   </view>
 
   <!-- 报名统计 -->
@@ -76,7 +94,7 @@
   <!-- 功能入口 -->
   <view class="menu-card glass">
     <view class="menu-item" bindtap="goTodo">
-      <view class="menu-icon">🗂️</view>
+      <image class="menu-icon" src="/images/menu/list.png" mode="aspectFit" />
       <view class="menu-main">
         <view class="menu-label">我的报名与待办</view>
         <view class="menu-desc">查看报名进度、签到与证书</view>
@@ -84,7 +102,7 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goVerify">
-      <view class="menu-icon">🛡️</view>
+      <image class="menu-icon" src="/images/menu/shield.png" mode="aspectFit" />
       <view class="menu-main">
         <view class="menu-label">证书核验</view>
         <view class="menu-desc">输入编号查询证书真伪</view>
@@ -92,7 +110,7 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goWebsite">
-      <view class="menu-icon">🌐</view>
+      <image class="menu-icon" src="/images/menu/globe.png" mode="aspectFit" />
       <view class="menu-main">
         <view class="menu-label">星心汇官网</view>
         <view class="menu-desc">在地球上看全国公益地图</view>
@@ -100,17 +118,17 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="openSettings">
-      <view class="menu-icon">⚙️</view>
+      <image class="menu-icon" src="/images/menu/sliders.png" mode="aspectFit" />
       <view class="menu-label">设置</view>
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="switchAccount">
-      <view class="menu-icon">🔄</view>
+      <image class="menu-icon" src="/images/menu/swap.png" mode="aspectFit" />
       <view class="menu-label">切换账号</view>
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item logout-item" wx:if="{{userInfo}}" bindtap="logout">
-      <view class="menu-icon">🚪</view>
+      <image class="menu-icon" src="/images/menu/logout.png" mode="aspectFit" />
       <view class="menu-label">退出登录</view>
       <view class="menu-arrow">›</view>
     </view>

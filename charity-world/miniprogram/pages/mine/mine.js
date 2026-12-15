@@ -27,13 +27,31 @@ function calcHours(timeText) {
   return Math.round((minutes / 60) * 10) / 10;
 }
 
-function buildLevelName(hours) {
-  let name = LEVELS[0].name;
-  LEVELS.forEach(level => {
-    if (hours >= level.min) name = level.name;
+function buildLevel(hours) {
+  let current = LEVELS[0];
+  let next = null;
+  LEVELS.forEach((level, index) => {
+    if (hours >= level.min) {
+      current = level;
+      next = LEVELS[index + 1] || null;
+    }
   });
-  return name;
+  const span = next ? next.min - current.min : 0;
+  return {
+    levelName: current.name,
+    nextName: next ? next.name : '',
+    toNext: next ? Math.round((next.min - hours) * 10) / 10 : 0,
+    progress: next
+      ? Math.max(0, Math.min(100, Math.round(((hours - current.min) / span) * 100)))
+      : 100
+  };
 }
+
+// 未登录/加载失败时的成长信息
+const EMPTY_GROWTH = {
+  hours: 0,
+  ...buildLevel(0)
+};
 
 Page({
   data: {
@@ -46,8 +64,7 @@ Page({
     registrations: [],
     footprints: [],
     needLogin: false,
-    hours: 0,
-    levelName: LEVELS[0].name,
+    ...EMPTY_GROWTH,
     loading: true,
     loadError: '',
     submitting: false
@@ -99,8 +116,7 @@ Page({
           registrations: [],
           footprints: [],
           stats: normalizeStats(),
-          hours: 0,
-          levelName: LEVELS[0].name,
+          ...EMPTY_GROWTH,
           formAvatar: '',
           formNickName: ''
         });
@@ -131,7 +147,7 @@ Page({
         needLogin: false,
         stats: normalizeStats(payload.stats),
         hours: Math.round(hours * 10) / 10,
-        levelName: buildLevelName(hours),
+        ...buildLevel(hours),
         userInfo,
         formAvatar: userInfo ? (userInfo.avatarUrl || '') : '',
         formNickName: userInfo ? (userInfo.nickName || '') : ''
@@ -144,8 +160,7 @@ Page({
         registrations: [],
         footprints: [],
         stats: normalizeStats(),
-        hours: 0,
-        levelName: LEVELS[0].name,
+        ...EMPTY_GROWTH,
         loadError
       });
       wx.showToast({ title: loadError, icon: 'none' });
@@ -417,8 +432,7 @@ Page({
       registrations: [],
       footprints: [],
       stats: normalizeStats(),
-      hours: 0,
-      levelName: LEVELS[0].name
+      ...EMPTY_GROWTH
     });
     wx.showToast({ title: '已退出登录', icon: 'none' });
   },
@@ -438,8 +452,7 @@ Page({
           registrations: [],
           footprints: [],
           stats: normalizeStats(),
-          hours: 0,
-          levelName: LEVELS[0].name
+          ...EMPTY_GROWTH
         });
       }
     });
