@@ -1,6 +1,5 @@
 // pages/detail/detail.js
 const app = getApp();
-const config = require('../../utils/config.js');
 
 const CATEGORY_GLYPH = {
   环保: '🌿',
@@ -181,9 +180,6 @@ Page({
       return;
     }
 
-    // 订阅消息必须在点击事件内同步发起，用户拒绝不影响报名
-    this.requestReminder();
-
     this.setData({ submitting: true });
     try {
       if (this.data.quotaLeft <= 0) {
@@ -262,20 +258,6 @@ Page({
       return;
     }
     wx.makePhoneCall({ phoneNumber: phone, fail: () => {} });
-  },
-
-  requestReminder() {
-    const templateId = config.subscribe && config.subscribe.activityReminder;
-    if (!templateId || !wx.requestSubscribeMessage) return;
-    wx.requestSubscribeMessage({
-      tmplIds: [templateId],
-      success: res => {
-        console.log('[Detail] 订阅消息结果:', res[templateId]);
-      },
-      fail: err => {
-        console.warn('[Detail] 订阅消息失败:', err);
-      }
-    });
   },
 
   onShareAppMessage() {

@@ -1,9 +1,0 @@
-{
-  "name": "remind_activities",
-  "version": "1.0.0",
-  "description": "次日活动订阅消息提醒",
-  "main": "index.js",
-  "dependencies": {
-    "wx-server-sdk": "~2.6.3"
-  }
-}
