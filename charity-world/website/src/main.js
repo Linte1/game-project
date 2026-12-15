@@ -9,6 +9,8 @@ const QRCODE_API_URL = 'https://charity-d7ge1ju7haad8a86e-1554508120.ap-shanghai
 
 // 当前已加载的活动（用于地区面板聚合）
 let allActivities = [];
+// 地球交互控制（聚焦/复位）
+let globeApi = null;
 
 /* ============== API 封装 ============== */
 async function fetchActivities() {
@@ -77,6 +79,57 @@ function getRemainingQuota(activity) {
   return Math.max(0, toFiniteNumber(activity.left, fallback));
 }
 
+/* ============== 地区识别（用于无活动区域的提示） ============== */
+const REGION_CITIES = [
+  { name: '北京市', lat: 39.90, lng: 116.40 },
+  { name: '上海市', lat: 31.23, lng: 121.47 },
+  { name: '广州市', lat: 23.13, lng: 113.26 },
+  { name: '深圳市', lat: 22.54, lng: 114.06 },
+  { name: '杭州市', lat: 30.27, lng: 120.15 },
+  { name: '南京市', lat: 32.06, lng: 118.80 },
+  { name: '武汉市', lat: 30.59, lng: 114.31 },
+  { name: '长沙市', lat: 28.23, lng: 112.94 },
+  { name: '成都市', lat: 30.57, lng: 104.07 },
+  { name: '重庆市', lat: 29.56, lng: 106.55 },
+  { name: '西安市', lat: 34.34, lng: 108.94 },
+  { name: '南昌市', lat: 28.68, lng: 115.86 },
+  { name: '福州市', lat: 26.07, lng: 119.30 },
+  { name: '济南市', lat: 36.65, lng: 117.12 },
+  { name: '郑州市', lat: 34.75, lng: 113.62 },
+  { name: '沈阳市', lat: 41.80, lng: 123.43 }
+];
+
+let emptyTipTimer = 0;
+
+function nearestRegionCity(lat, lng) {
+  let best = null;
+  let bestDistance = Infinity;
+  REGION_CITIES.forEach(city => {
+    const dLat = city.lat - lat;
+    const dLng = (city.lng - lng) * Math.cos(lat * Math.PI / 180);
+    const distance = dLat * dLat + dLng * dLng;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = city;
+    }
+  });
+  return bestDistance <= 12 ? best : null;
+}
+
+function showEmptyRegionTip(clientX, clientY, lat, lng) {
+  const tip = document.getElementById('globe-empty-tip');
+  if (!tip) return;
+  const city = nearestRegionCity(lat, lng);
+  tip.innerHTML = city
+    ? `<b>${city.name}</b> 暂未新增活动<br>敬请期待下一场公益行动`
+    : '该地区暂未新增活动<br>敬请期待下一场公益行动';
+  tip.style.left = clientX + 'px';
+  tip.style.top = clientY + 'px';
+  tip.classList.remove('hidden');
+  clearTimeout(emptyTipTimer);
+  emptyTipTimer = setTimeout(() => tip.classList.add('hidden'), 3000);
+}
+
 /* ============== Three.js 地球 ============== */
 const EARTH_DAY_URL = './assets/earth-day.jpg?v=3';
 const EARTH_NIGHT_URL = './assets/earth-night.jpg?v=3';
@@ -134,6 +187,8 @@ function createGlobe() {
 
   // ========== 地球 ==========
   const globeGroup = new THREE.Group();
+  // 使用 YXZ 顺序，便于把某个经纬度精确转到镜头正前方
+  globeGroup.rotation.order = 'YXZ';
   // 初始把亚欧大陆转向镜头
   globeGroup.rotation.y = THREE.MathUtils.degToRad(165);
   scene.add(globeGroup);
@@ -584,6 +639,31 @@ function createGlobe() {
   let downPos = { x: 0, y: 0 };
   let rotY = THREE.MathUtils.degToRad(165), rotX = 0;
   let targetRotY = rotY, targetRotX = 0;
+  let targetCamZ = 8;
+
+  // 把指定活动所在的经纬度转到镜头前，并拉近视角
+  function focusActivity(activity) {
+    const lat = Number(activity && activity.lat);
+    const lng = Number(activity && activity.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const local = latLngToVec3(lat, lng, 1).normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(local, new THREE.Vector3(0, 0, 1));
+    const euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ');
+    let y = euler.y;
+    while (y - rotY > Math.PI) y -= Math.PI * 2;
+    while (rotY - y > Math.PI) y += Math.PI * 2;
+
+    targetRotY = y;
+    targetRotX = euler.x;
+    targetCamZ = 5.7;
+    autoRotate = false;
+    idleTime = -4;
+  }
+
+  function resetView() {
+    targetCamZ = 8;
+  }
 
   function onPointerDown(e) {
     isDragging = true;
@@ -591,6 +671,12 @@ function createGlobe() {
     prevMouse.y = e.clientY;
     downPos.x = e.clientX;
     downPos.y = e.clientY;
+    canvas.classList.add('dragging');
+    const overlay = document.querySelector('.globe-overlay');
+    if (overlay) {
+      overlay.classList.add('is-engaged');
+      clearTimeout(overlay._restoreTimer);
+    }
   }
   function onPointerMove(e) {
     // 拖拽旋转
@@ -606,6 +692,12 @@ function createGlobe() {
     // 悬停检测
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    const tooltipEl = document.getElementById('globe-tooltip');
+    if (!isDragging && e.target !== canvas) {
+      tooltipEl.classList.add('hidden');
+      document.body.style.cursor = '';
+      return;
+    }
     raycaster.setFromCamera(mouse, camera);
     const hits = markers.length ? raycaster.intersectObjects(markers, true) : [];
     const tooltip = document.getElementById('globe-tooltip');
@@ -617,11 +709,8 @@ function createGlobe() {
       tooltip.style.top = e.clientY + 'px';
       document.getElementById('gt-name').textContent = activity.title || '';
       document.getElementById('gt-meta').textContent = `${activity.location || ''} · ${activity.date || ''}`;
-      const left = getRemainingQuota(activity);
-      const quotaEl = document.getElementById('gt-quota');
-      if (left > 0) { quotaEl.textContent = `剩余 ${left} 个名额`; quotaEl.style.color = '#ffd166'; }
-      else { quotaEl.textContent = '名额已满'; quotaEl.style.color = '#ef476f'; }
-      document.getElementById('gt-detail').onclick = () => openQRModal(activity);
+      document.getElementById('gt-quota').textContent = left > 0 ? `剩余 ${left} 个名额` : '名额已满';
+      document.getElementById('gt-quota').style.color = left > 0 ? '#ffd166' : '#ef476f';
       document.body.style.cursor = 'pointer';
     } else {
       tooltip.classList.add('hidden');
@@ -630,23 +719,46 @@ function createGlobe() {
   }
   function onPointerUp(e) {
     isDragging = false;
-    // 区分拖拽与点击：位移很小时视为点击光点
+    canvas.classList.remove('dragging');
+    const overlay = document.querySelector('.globe-overlay');
+    if (overlay) {
+      clearTimeout(overlay._restoreTimer);
+      overlay._restoreTimer = setTimeout(() => {
+        const panel = document.getElementById('region-panel');
+        if (!panel || panel.classList.contains('hidden')) {
+          overlay.classList.remove('is-engaged');
+        }
+      }, 2400);
+    }
+
+    // 区分拖拽与点击：位移很小时视为点击
     const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
     if (moved > 6 || e.target !== canvas) return;
-    if (!markers.length) return;
 
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(markers, true);
-    if (!hits.length) return;
 
-    const hitObject = hits[0].object;
-    const activity = hitObject.userData.activity || hitObject.parent?.userData.activity;
-    if (!activity) return;
+    const hits = markers.length ? raycaster.intersectObjects(markers, true) : [];
+    if (hits.length) {
+      const hitObject = hits[0].object;
+      const activity = hitObject.userData.activity || hitObject.parent?.userData.activity;
+      if (activity) {
+        document.getElementById('globe-tooltip')?.classList.add('hidden');
+        openRegionPanel(activity);
+        return;
+      }
+    }
 
-    document.getElementById('globe-tooltip')?.classList.add('hidden');
-    openRegionPanel(activity);
+    // 点击没有活动的地区：识别大致位置并给出提示
+    const earthHits = raycaster.intersectObject(globe, false);
+    if (!earthHits.length) return;
+    closeRegionPanel();
+    const local = globeGroup.worldToLocal(earthHits[0].point.clone()).normalize();
+    const lat = Math.asin(Math.max(-1, Math.min(1, local.y))) * 180 / Math.PI;
+    let lng = Math.atan2(local.z, -local.x) * 180 / Math.PI - 180;
+    if (lng < -180) lng += 360;
+    showEmptyRegionTip(e.clientX, e.clientY, lat, lng);
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -704,6 +816,9 @@ function createGlobe() {
       }
     });
 
+    // 镜头拉近 / 复位
+    camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+
     renderer.render(scene, camera);
   }
 
@@ -717,7 +832,7 @@ function createGlobe() {
 
   animate();
 
-  return { addActivityMarker, ready: dayReady };
+  return { addActivityMarker, ready: dayReady, focusActivity, resetView };
 }
 
 /* ============== 活动卡片渲染 ============== */
@@ -817,6 +932,9 @@ function getRegionLabel(activity) {
 
 function closeRegionPanel() {
   document.getElementById('region-panel')?.classList.add('hidden');
+  const overlay = document.querySelector('.globe-overlay');
+  if (overlay) overlay.classList.remove('is-engaged');
+  if (globeApi) globeApi.resetView();
 }
 
 function openRegionPanel(activity) {
@@ -868,6 +986,8 @@ function openRegionPanel(activity) {
   }
 
   panel.classList.remove('hidden');
+  document.querySelector('.globe-overlay')?.classList.add('is-engaged');
+  if (globeApi) globeApi.focusActivity(online[0] || activities[0] || activity);
 }
 
 function renderRegionChips(activities) {
@@ -893,10 +1013,16 @@ function renderRegionChips(activities) {
   });
 }
 
-function setupRegionPanel() {  const panel = document.getElementById('region-panel');
+function setupRegionPanel() {
+  const panel = document.getElementById('region-panel');
   if (!panel) return;
 
   document.getElementById('region-close')?.addEventListener('click', closeRegionPanel);
+
+  const card = document.querySelector('.globe-card');
+  document.getElementById('gc-toggle')?.addEventListener('click', () => {
+    if (card) card.classList.toggle('is-collapsed');
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeRegionPanel();
@@ -1046,6 +1172,7 @@ window.addEventListener('load', async () => {
   try {
     try {
       globe = createGlobe();
+      globeApi = globe;
     } catch (error) {
       console.error('地球初始化失败：', error);
     }

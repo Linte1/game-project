@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>星心汇 · Charity World</title>
 <meta name="description" content="连接志愿者与公益活动 —— 一个公益项目的探索与报名平台" />
-<link rel="stylesheet" href="./style.css?v=4" />
+<link rel="stylesheet" href="./style.css?v=5" />
 <script type="importmap">
 {
   "imports": {
@@ -79,28 +79,32 @@
 <section id="globe-section">
   <div class="globe-overlay">
     <div class="globe-card glass">
-      <div class="gc-title">
-        <span class="gc-badge">LIVE</span>
-        <h2>此刻，有人正需要你</h2>
+      <button class="gc-toggle" id="gc-toggle" type="button" aria-label="收起或展开介绍卡片"></button>
+      <div class="gc-body">
+        <div class="gc-title">
+          <span class="gc-badge">LIVE</span>
+          <h2>此刻，有人正需要你</h2>
+        </div>
+        <p class="gc-desc">
+          拖动地球自由旋转，点击任意发光区域，视角会拉近并展开该地区的公益活动与服务信息。
+        </p>
+        <div class="gc-legend">
+          <div class="legend-item"><span class="dot dot-warm"></span>本周进行中</div>
+          <div class="legend-item"><span class="dot dot-cool"></span>筹备中</div>
+          <div class="legend-item"><span class="dot dot-past"></span>已完成</div>
+        </div>
+        <div class="gc-regions" id="gc-regions" aria-label="服务地区"></div>
       </div>
-      <p class="gc-desc">
-        旋转地球，点击任意发光区域，查看该地区的公益活动与服务信息。
-        每一个光点代表一次志愿者的脚步，扫码进入小程序即可报名。
-      </p>
-      <div class="gc-legend">
-        <div class="legend-item"><span class="dot dot-warm"></span>本周进行中</div>
-        <div class="legend-item"><span class="dot dot-cool"></span>筹备中</div>
-        <div class="legend-item"><span class="dot dot-past"></span>已完成</div>
-      </div>
-      <div class="gc-regions" id="gc-regions" aria-label="服务地区"></div>
     </div>
 
     <div id="globe-tooltip" class="hidden glass">
       <div class="gt-name" id="gt-name"></div>
       <div class="gt-meta" id="gt-meta"></div>
       <div class="gt-quota" id="gt-quota"></div>
-      <button class="btn ghost" id="gt-detail">查看详情 →</button>
+      <div class="gt-hint">点击光点 · 视角拉近查看该地区</div>
     </div>
+
+    <div id="globe-empty-tip" class="hidden glass" role="status"></div>
 
     <!-- 地区信息面板 -->
     <aside id="region-panel" class="glass hidden" aria-live="polite">
@@ -192,6 +196,6 @@
   </div>
 </footer>
 
-<script type="module" src="./src/main.js?v=8"></script>
+<script type="module" src="./src/main.js?v=9"></script>
 </body>
 </html>
