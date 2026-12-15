@@ -1,52 +1,14 @@
 <view class="page">
-  <!-- 公益档案 -->
-  <view class="profile-card glass">
-    <view class="pc-glow"></view>
-    <view class="pc-head">
-      <view>
-        <view class="pc-kicker">MY VOLUNTEER FILE</view>
-        <view class="pc-title">我的公益档案</view>
-      </view>
-      <view class="pc-level">{{level.name}}</view>
-    </view>
-
-    <view class="pc-hours">
-      <text class="hours-num">{{stats.hours}}</text>
-      <text class="hours-unit">小时</text>
-      <text class="hours-label">累计志愿服务时长</text>
-    </view>
-
-    <view class="progress-wrap">
-      <view class="progress-bar">
-        <view class="progress-fill" style="width: {{level.progress}}%"></view>
-      </view>
-      <view class="progress-tip" wx:if="{{level.nextName}}">
-        再积 {{level.toNext}} 小时升级为 {{level.nextName}}
-      </view>
-      <view class="progress-tip" wx:else>已达最高等级，感谢你的长期投入</view>
-    </view>
-
-    <view class="pc-stats">
-      <view class="pc-stat">
-        <view class="pc-stat-num">{{stats.pendingCount}}</view>
-        <view class="pc-stat-label">待参加</view>
-      </view>
-      <view class="pc-line"></view>
-      <view class="pc-stat">
-        <view class="pc-stat-num">{{stats.completedCount}}</view>
-        <view class="pc-stat-label">已完成</view>
-      </view>
-      <view class="pc-line"></view>
-      <view class="pc-stat">
-        <view class="pc-stat-num">{{stats.certificateCount}}</view>
-        <view class="pc-stat-label">可领证书</view>
-      </view>
-    </view>
-  </view>
-
   <view class="loading" wx:if="{{loading}}">
     <view class="loader"></view>
     <view class="text-dim">正在同步你的公益记录...</view>
+  </view>
+
+  <view class="empty glass" wx:elif="{{needLogin}}">
+    <view class="empty-icon">🔒</view>
+    <view class="empty-text">登录后查看你的公益档案</view>
+    <view class="empty-tip text-mute">报名记录与微信账号绑定，在「我的」设置资料后即可查看</view>
+    <button class="btn-primary retry-btn" bindtap="goMine">去登录</button>
   </view>
 
   <view class="empty glass" wx:elif="{{loadError}}">
@@ -57,6 +19,51 @@
   </view>
 
   <block wx:else>
+    <!-- 公益档案 -->
+    <view class="profile-card glass">
+      <view class="pc-glow"></view>
+      <view class="pc-head">
+        <view>
+          <view class="pc-kicker">MY VOLUNTEER FILE</view>
+          <view class="pc-title">我的公益档案</view>
+        </view>
+        <view class="pc-level">{{level.name}}</view>
+      </view>
+
+      <view class="pc-hours">
+        <text class="hours-num">{{stats.hours}}</text>
+        <text class="hours-unit">小时</text>
+        <text class="hours-label">累计志愿服务时长</text>
+      </view>
+
+      <view class="progress-wrap">
+        <view class="progress-bar">
+          <view class="progress-fill" style="width: {{level.progress}}%"></view>
+        </view>
+        <view class="progress-tip" wx:if="{{level.nextName}}">
+          再积 {{level.toNext}} 小时升级为 {{level.nextName}}
+        </view>
+        <view class="progress-tip" wx:else>已达最高等级，感谢你的长期投入</view>
+      </view>
+
+      <view class="pc-stats">
+        <view class="pc-stat">
+          <view class="pc-stat-num">{{stats.pendingCount}}</view>
+          <view class="pc-stat-label">待参加</view>
+        </view>
+        <view class="pc-line"></view>
+        <view class="pc-stat">
+          <view class="pc-stat-num">{{stats.completedCount}}</view>
+          <view class="pc-stat-label">已完成</view>
+        </view>
+        <view class="pc-line"></view>
+        <view class="pc-stat">
+          <view class="pc-stat-num">{{stats.certificateCount}}</view>
+          <view class="pc-stat-label">可领证书</view>
+        </view>
+      </view>
+    </view>
+
     <!-- 待参加 -->
     <view class="section-head">
       <view class="section-title">待参加</view>

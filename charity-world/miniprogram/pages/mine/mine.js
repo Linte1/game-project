@@ -45,6 +45,7 @@ Page({
     stats: normalizeStats(),
     registrations: [],
     footprints: [],
+    needLogin: false,
     hours: 0,
     levelName: LEVELS[0].name,
     loading: true,
@@ -89,6 +90,23 @@ Page({
       const userInfo = payload.userInfo || null;
       app.globalData.userInfo = userInfo;
       const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
+
+      // 未设置资料时不展示个人记录：记录仍绑定在微信账号上，登录后自动恢复
+      if (!userInfo) {
+        this.setData({
+          userInfo: null,
+          needLogin: true,
+          registrations: [],
+          footprints: [],
+          stats: normalizeStats(),
+          hours: 0,
+          levelName: LEVELS[0].name,
+          formAvatar: '',
+          formNickName: ''
+        });
+        return true;
+      }
+
       const hours = registrations.reduce((sum, item) => {
         return item.status === 'checked_in' ? sum + calcHours(item.time) : sum;
       }, 0);
@@ -110,6 +128,7 @@ Page({
       this.setData({
         registrations,
         footprints,
+        needLogin: false,
         stats: normalizeStats(payload.stats),
         hours: Math.round(hours * 10) / 10,
         levelName: buildLevelName(hours),
@@ -125,6 +144,8 @@ Page({
         registrations: [],
         footprints: [],
         stats: normalizeStats(),
+        hours: 0,
+        levelName: LEVELS[0].name,
         loadError
       });
       wx.showToast({ title: loadError, icon: 'none' });
@@ -394,7 +415,15 @@ Page({
     }
 
     app.globalData.userInfo = null;
-    this.setData({ userInfo: null });
+    this.setData({
+      userInfo: null,
+      needLogin: true,
+      registrations: [],
+      footprints: [],
+      stats: normalizeStats(),
+      hours: 0,
+      levelName: LEVELS[0].name
+    });
     wx.showToast({ title: '已退出登录', icon: 'none' });
   },
 
@@ -407,7 +436,15 @@ Page({
       success: () => {
         // 清除本地登录态，便于切换后重新设置资料
         app.globalData.userInfo = null;
-        this.setData({ userInfo: null });
+        this.setData({
+          userInfo: null,
+          needLogin: true,
+          registrations: [],
+          footprints: [],
+          stats: normalizeStats(),
+          hours: 0,
+          levelName: LEVELS[0].name
+        });
       }
     });
   }

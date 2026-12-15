@@ -52,6 +52,7 @@ Page({
   data: {
     loading: true,
     loadError: '',
+    needLogin: false,
     stats: { hours: 0, pendingCount: 0, completedCount: 0, certificateCount: 0 },
     level: buildLevel(0),
     pending: [],
@@ -84,6 +85,21 @@ Page({
 
       const payload = result.data || {};
       const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
+      const userInfo = payload.userInfo || null;
+      if (userInfo) app.globalData.userInfo = userInfo;
+
+      // 未设置资料时不展示个人记录：记录仍绑定在微信账号上，登录后自动恢复
+      if (!userInfo) {
+        this.setData({
+          needLogin: true,
+          pending: [],
+          completed: [],
+          stats: { hours: 0, pendingCount: 0, completedCount: 0, certificateCount: 0 },
+          level: buildLevel(0)
+        });
+        return;
+      }
+
       let hours = 0;
       const pending = [];
       const completed = [];
@@ -112,6 +128,7 @@ Page({
       this.setData({
         pending,
         completed,
+        needLogin: false,
         stats: {
           hours: Math.round(hours * 10) / 10,
           pendingCount: pending.length,
@@ -124,6 +141,7 @@ Page({
       console.error('[Todo] 加载失败:', err);
       this.setData({
         loadError: err.message || '加载失败，请稍后重试',
+        needLogin: false,
         pending: [],
         completed: [],
         stats: { hours: 0, pendingCount: 0, completedCount: 0, certificateCount: 0 },
@@ -145,6 +163,10 @@ Page({
 
   goIndex() {
     wx.switchTab({ url: '/pages/index/index' });
+  },
+
+  goMine() {
+    wx.switchTab({ url: '/pages/mine/mine' });
   },
 
   goCertificate(e) {

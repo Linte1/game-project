@@ -18,7 +18,7 @@
   </view>
 
   <!-- 报名统计 -->
-  <view class="stats-card glass" wx:if="{{!loadError}}">
+  <view class="stats-card glass" wx:if="{{!loadError && !needLogin}}">
     <view class="stats-grid">
       <view class="stat-box">
         <view class="stat-num">{{stats.totalRecords}}</view>
@@ -37,6 +37,13 @@
         <view class="stat-label">可领证书</view>
       </view>
     </view>
+  </view>
+
+  <view class="empty glass" wx:if="{{needLogin}}">
+    <view class="empty-icon">🔒</view>
+    <view class="empty-text">登录后查看你的公益记录</view>
+    <view class="empty-tip text-mute">报名记录与你的微信账号绑定，设置资料后即可恢复查看</view>
+    <button class="btn-primary retry-btn" bindtap="openProfileModal">去登录</button>
   </view>
 
   <view class="empty glass" wx:if="{{loadError}}">
