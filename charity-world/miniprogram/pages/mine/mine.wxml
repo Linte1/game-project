@@ -10,7 +10,11 @@
           <view class="level-chip">{{levelName}}</view>
         </view>
         <view class="user-sub">
-          <text class="sub-text">{{userInfo ? '已参与 ' + stats.checkedInCount + ' 次志愿活动' : '设置资料后同步公益记录'}}</text>
+          <block wx:if="{{userInfo}}">
+            <text class="sub-text">已参与 {{stats.checkedInCount}} 次志愿活动</text>
+            <text class="sub-city" wx:if="{{userInfo.city}}">{{userInfo.city}}</text>
+          </block>
+          <text class="sub-text" wx:else>设置资料后同步公益记录</text>
         </view>
       </view>
       <button class="profile-btn" bindtap="openProfileModal">{{userInfo ? '更新' : '登录'}}</button>
@@ -161,6 +165,12 @@
             bindinput="onNickNameInput"
             bindblur="onNickNameBlur"
           />
+        </view>
+        <view class="profile-edit-row">
+          <view class="profile-label">城市</view>
+          <picker mode="region" class="city-picker" bindchange="onCityChange">
+            <view class="city-value {{formCity ? '' : 'city-empty'}}">{{formCity || '选择城市'}} ›</view>
+          </picker>
         </view>
       </view>
       <view class="modal-actions">

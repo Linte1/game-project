@@ -141,8 +141,8 @@
   <!-- 城市活动 -->
   <block wx:if="{{cityOptions.length > 0}}">
     <view class="section-head">
-      <view class="section-title">按城市逛</view>
-      <view class="section-sub">{{cityTotal}} 场在 {{cityFilter}}</view>
+      <view class="section-title">{{cityIsMine ? '我的城市' : '按城市逛'}}</view>
+      <view class="section-sub">{{cityTotal}} 场 · {{cityFilter}}</view>
     </view>
     <scroll-view scroll-x class="city-bar" enhanced show-scrollbar="{{false}}">
       <view

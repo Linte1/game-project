@@ -73,6 +73,11 @@ function countBy(list, pick) {
     .sort((a, b) => b.count - a.count);
 }
 
+// 去掉「市/省/区/县」后缀，便于把资料里的城市与活动城市对上
+function normalizeCity(name) {
+  return String(name || '').replace(/[市省区县]$/, '').trim();
+}
+
 Page({
   data: {
     todayText: formatToday(),
@@ -95,6 +100,7 @@ Page({
     hotActivities: [],
     cityOptions: [],
     cityFilter: '',
+    cityIsMine: false,
     cityActivities: [],
     cityTotal: 0,
     organizers: [],
@@ -158,9 +164,16 @@ Page({
         has: activities.some(item => item.date === day.date)
       }));
 
-      // 城市聚合：按市优先，没有市则用省
+      // 城市聚合：按市优先，没有市则用省；资料里填了城市的用户优先展示自己的城市
       const allCities = countBy(activities, item => item.city || item.province);
-      const cityOptions = allCities.slice(0, 5);
+      let cityOptions = allCities.slice(0, 5);
+      const myCity = this.matchMyCity(cityOptions);
+      if (myCity) {
+        cityOptions = [
+          cityOptions.find(item => item.name === myCity),
+          ...cityOptions.filter(item => item.name !== myCity)
+        ];
+      }
 
       this.setData({
         weekDays,
@@ -184,7 +197,7 @@ Page({
       });
 
       this.applyDay(this.data.selectedDate);
-      this.applyCity(this.data.cityFilter || (cityOptions[0] && cityOptions[0].name) || '');
+      this.applyCity(this.data.cityFilter || myCity || (cityOptions[0] && cityOptions[0].name) || '');
     } catch (err) {
       console.error('[Home] 加载活动失败:', err);
       this.activities = [];
@@ -255,6 +268,8 @@ Page({
         this.setData({ myLogged: false, myRecent: [] });
         return;
       }
+      // 资料里的城市用于「按城市逛」优先展示
+      app.globalData.userInfo = payload.userInfo;
 
       const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
       const myRecent = registrations
@@ -271,6 +286,7 @@ Page({
             : (item.status === 'cancelled' ? 'off' : 'wait')
         }));
       this.setData({ myLogged: true, myRecent });
+      this.applyCityPreference();
     } catch (err) {
       console.error('[Home] 加载我的动态失败:', err);
     }
@@ -296,14 +312,38 @@ Page({
     this.applyCity(e.currentTarget.dataset.name);
   },
 
+  // 资料里的城市是否对应某个活动城市
+  matchMyCity(cities) {
+    const userCity = (app.globalData.userInfo && app.globalData.userInfo.city) || '';
+    if (!userCity) return '';
+    const target = normalizeCity(userCity);
+    const hit = (cities || []).find(item => normalizeCity(item.name) === target);
+    return hit ? hit.name : '';
+  },
+
+  // 拿到用户资料后，把自己的城市排到第一位并默认选中
+  applyCityPreference() {
+    const cities = this.data.cityOptions || [];
+    if (!cities.length) return;
+    const myCity = this.matchMyCity(cities);
+    if (!myCity) return;
+    if (cities[0].name !== myCity) {
+      const reordered = cities.filter(item => item.name !== myCity);
+      reordered.unshift(cities.find(item => item.name === myCity));
+      this.setData({ cityOptions: reordered });
+    }
+    this.applyCity(myCity);
+  },
+
   applyCity(name) {
     if (!name) {
-      this.setData({ cityActivities: [], cityTotal: 0, cityFilter: '' });
+      this.setData({ cityActivities: [], cityTotal: 0, cityFilter: '', cityIsMine: false });
       return;
     }
     const matched = (this.activities || []).filter(item => (item.city || item.province) === name);
     this.setData({
       cityFilter: name,
+      cityIsMine: name === this.matchMyCity(this.data.cityOptions),
       cityActivities: matched.slice(0, CITY_LIMIT),
       cityTotal: matched.length
     });

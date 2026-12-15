@@ -58,6 +58,7 @@ Page({
     userInfo: null,
     formAvatar: '',
     formNickName: '',
+    formCity: '',
     showProfileModal: false,
     savingProfile: false,
     stats: normalizeStats(),
@@ -118,7 +119,8 @@ Page({
           stats: normalizeStats(),
           ...EMPTY_GROWTH,
           formAvatar: '',
-          formNickName: ''
+          formNickName: '',
+          formCity: ''
         });
         return true;
       }
@@ -150,7 +152,8 @@ Page({
         ...buildLevel(hours),
         userInfo,
         formAvatar: userInfo ? (userInfo.avatarUrl || '') : '',
-        formNickName: userInfo ? (userInfo.nickName || '') : ''
+        formNickName: userInfo ? (userInfo.nickName || '') : '',
+        formCity: userInfo ? (userInfo.city || '') : ''
       });
       return true;
     } catch (err) {
@@ -175,7 +178,8 @@ Page({
     this.setData({
       showProfileModal: true,
       formAvatar: userInfo ? (userInfo.avatarUrl || '') : '',
-      formNickName: userInfo ? (userInfo.nickName || '') : ''
+      formNickName: userInfo ? (userInfo.nickName || '') : '',
+      formCity: userInfo ? (userInfo.city || '') : ''
     });
   },
 
@@ -204,11 +208,18 @@ Page({
     }
   },
 
+  // 地区选择器只取城市，省份作为兜底
+  onCityChange(e) {
+    const value = e.detail.value || [];
+    this.setData({ formCity: value[1] || value[0] || '' });
+  },
+
   async saveProfile() {
     if (this.data.savingProfile) return;
 
     const { userInfo } = this.data;
     const nickName = (this.data.formNickName || '').trim();
+    const city = (this.data.formCity || '').trim();
     let avatarUrl = this.data.formAvatar || '';
 
     if (!nickName && !avatarUrl) {
@@ -235,14 +246,14 @@ Page({
 
       const res = await wx.cloud.callFunction({
         name: 'save_user_profile',
-        data: { nickName, avatarUrl }
+        data: { nickName, avatarUrl, city }
       });
       const result = res.result || {};
       if (result.code !== 200) {
         throw new Error(result.msg || '资料保存失败');
       }
 
-      const saved = result.data || { nickName, avatarUrl };
+      const saved = result.data || { nickName, avatarUrl, city };
       app.globalData.userInfo = saved;
       this.setData({
         userInfo: saved,

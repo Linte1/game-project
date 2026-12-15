@@ -79,7 +79,8 @@ exports.main = async () => {
       if (userRes.data) {
         userInfo = {
           nickName: userRes.data.nickName || '',
-          avatarUrl: userRes.data.avatarUrl || ''
+          avatarUrl: userRes.data.avatarUrl || '',
+          city: userRes.data.city || ''
         };
       }
     } catch (e) {

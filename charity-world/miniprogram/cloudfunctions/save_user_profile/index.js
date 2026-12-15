@@ -12,6 +12,8 @@ exports.main = async (event = {}) => {
 
   const nickName = typeof event.nickName === 'string' ? event.nickName.trim() : '';
   const avatarUrl = typeof event.avatarUrl === 'string' ? event.avatarUrl.trim() : '';
+  // 城市用于首页「我的城市」优先展示，最长 20 字
+  const city = typeof event.city === 'string' ? event.city.trim().slice(0, 20) : '';
 
   if (!nickName && !avatarUrl) {
     return { code: 400, msg: '资料内容不能为空', data: null };
@@ -21,6 +23,7 @@ exports.main = async (event = {}) => {
   const data = {
     nickName,
     avatarUrl,
+    city,
     updatedAt: now
   };
 
@@ -28,7 +31,7 @@ exports.main = async (event = {}) => {
     await db.collection('users').doc(openid).set({ data });
     return {
       code: 200,
-      data: { nickName, avatarUrl }
+      data: { nickName, avatarUrl, city }
     };
   } catch (err) {
     console.error('[save_user_profile] Error:', err);
