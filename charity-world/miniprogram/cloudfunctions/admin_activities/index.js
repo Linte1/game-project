@@ -155,16 +155,31 @@ async function getUserMap(records) {
   return new Map(users.map(item => [item._id, item]));
 }
 
+// 退出登录只清除资料、OpenID 不变，因此还需校验资料是否仍然存在
+async function hasProfile(openid) {
+  try {
+    const res = await db.collection('users').doc(openid).get();
+    const profile = res.data || {};
+    return Boolean(profile.nickName || profile.avatarUrl);
+  } catch (err) {
+    return false;
+  }
+}
+
 exports.main = async (event = {}) => {
   const wxContext = cloud.getWXContext() || {};
   const openid = wxContext.OPENID;
   if (!openid) return { code: 401, msg: '请先登录', data: null };
 
   const action = String(event.action || '');
+  const profileReady = await hasProfile(openid);
   if (action === 'checkAccess') {
-    return { code: 200, data: { isAdmin: isAdmin(openid) } };
+    return { code: 200, data: { isAdmin: profileReady && isAdmin(openid) } };
   }
   if (!isAdmin(openid)) return { code: 403, msg: '暂无活动管理权限', data: null };
+  if (!profileReady) {
+    return { code: 401, msg: '请先在「我的」设置头像昵称', data: null };
+  }
 
   try {
     if (action === 'list') {

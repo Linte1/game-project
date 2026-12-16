@@ -610,6 +610,7 @@ Page({
     this.setData({
       userInfo: null,
       needLogin: true,
+      isAdmin: false,
       registrations: [],
       footprints: [],
       stats: normalizeStats(),
@@ -630,6 +631,7 @@ Page({
         this.setData({
           userInfo: null,
           needLogin: true,
+          isAdmin: false,
           registrations: [],
           footprints: [],
           stats: normalizeStats(),
