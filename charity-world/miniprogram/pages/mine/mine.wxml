@@ -96,6 +96,14 @@
 
   <!-- 功能入口 -->
   <view class="menu-card glass">
+    <view class="menu-item" wx:if="{{isAdmin}}" bindtap="goAdmin">
+      <image class="menu-icon" src="/images/menu/list.png" mode="aspectFit" />
+      <view class="menu-main">
+        <view class="menu-label">活动管理</view>
+        <view class="menu-desc">发布活动、审核上线与报名名单导出</view>
+      </view>
+      <view class="menu-arrow">›</view>
+    </view>
     <view class="menu-item" bindtap="goAssistant">
       <view class="menu-icon ai-icon">小Q</view>
       <view class="menu-main">

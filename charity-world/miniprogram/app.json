@@ -7,7 +7,8 @@
     "pages/detail/detail",
     "pages/certificate/certificate",
     "pages/verify/verify",
-    "pages/assistant/assistant"
+    "pages/assistant/assistant",
+    "pages/admin/admin"
   ],
   "window": {
     "backgroundTextStyle": "dark",

@@ -1,0 +1,9 @@
+{
+  "name": "admin_activities",
+  "version": "1.0.0",
+  "description": "活动发布、审核上线与报名名单导出",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

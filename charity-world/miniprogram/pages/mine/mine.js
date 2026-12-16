@@ -102,6 +102,7 @@ Page({
     registrations: [],
     footprints: [],
     needLogin: false,
+    isAdmin: false,
     ...EMPTY_GROWTH,
     loading: true,
     loadError: '',
@@ -119,6 +120,7 @@ Page({
   },
 
   async loadMyData() {
+    this.checkAdminAccess();
     this.setData({
       loading: true,
       loadError: '',
@@ -394,6 +396,31 @@ Page({
     } finally {
       this.setData({ savingProfile: false });
     }
+  },
+
+  async checkAdminAccess() {
+    if (!app.globalData.cloudAvailable || !wx.cloud) {
+      this.setData({ isAdmin: false });
+      return;
+    }
+    try {
+      const res = await wx.cloud.callFunction({
+        name: 'admin_activities',
+        data: { action: 'checkAccess' }
+      });
+      const result = res.result || {};
+      this.setData({
+        isAdmin: result.code === 200 && Boolean(result.data && result.data.isAdmin)
+      });
+    } catch (err) {
+      console.warn('[Mine] 管理员状态检查失败:', err);
+      this.setData({ isAdmin: false });
+    }
+  },
+
+  goAdmin() {
+    if (!this.data.isAdmin) return;
+    wx.navigateTo({ url: '/pages/admin/admin' });
   },
 
   goActivity(e) {

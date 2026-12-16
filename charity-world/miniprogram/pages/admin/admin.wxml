@@ -1,0 +1,165 @@
+<view class="page admin-page" wx:if="{{!loading}}">
+  <view class="permission-card glass" wx:if="{{noPermission}}">
+    <view class="permission-icon">管</view>
+    <view class="permission-title">暂无活动管理权限</view>
+    <view class="permission-desc">管理入口仅对指定管理员开放，普通志愿者的活动浏览与报名不受影响。</view>
+  </view>
+
+  <block wx:elif="{{loadError}}">
+    <view class="empty glass">
+      <view class="empty-text">{{loadError}}</view>
+      <button class="btn-primary retry-btn" bindtap="loadActivities">重新加载</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="admin-head">
+      <view>
+        <view class="admin-eyebrow">初赛演示后台</view>
+        <view class="admin-title">活动管理闭环</view>
+      </view>
+      <view class="admin-stats">{{pendingActivities.length}} 待审 · {{onlineActivities.length}} 已上线</view>
+    </view>
+
+    <view class="step-card glass">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="step-item {{activeTab === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="switchTab"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="panel glass" wx:if="{{activeTab === 'publish'}}">
+      <view class="panel-title">发布新活动</view>
+      <view class="panel-desc">提交后进入待审核，不会直接对志愿者公开。</view>
+
+      <view class="field">
+        <view class="field-label">活动名称 <text>*</text></view>
+        <input class="field-input" value="{{form.title}}" data-field="title" bindinput="onFormInput" placeholder="例如：社区助老陪伴" maxlength="80" />
+      </view>
+      <view class="field-row">
+        <view class="field field-half">
+          <view class="field-label">活动分类 <text>*</text></view>
+          <input class="field-input" value="{{form.category}}" data-field="category" bindinput="onFormInput" placeholder="助老 / 环保等" maxlength="20" />
+        </view>
+        <view class="field field-half">
+          <view class="field-label">招募人数 <text>*</text></view>
+          <input class="field-input" type="number" value="{{form.maxQuota}}" data-field="maxQuota" bindinput="onFormInput" placeholder="20" />
+        </view>
+      </view>
+      <view class="field">
+        <view class="field-label">主办方 <text>*</text></view>
+        <input class="field-input" value="{{form.organizer}}" data-field="organizer" bindinput="onFormInput" placeholder="填写主办方或合作组织" maxlength="80" />
+      </view>
+      <view class="field-row">
+        <view class="field field-half">
+          <view class="field-label">活动日期 <text>*</text></view>
+          <picker mode="date" value="{{form.date}}" bindchange="onDateChange">
+            <view class="field-input picker-value {{form.date ? '' : 'placeholder'}}">{{form.date || '选择日期'}}</view>
+          </picker>
+        </view>
+        <view class="field field-half">
+          <view class="field-label">活动时间 <text>*</text></view>
+          <input class="field-input" value="{{form.time}}" data-field="time" bindinput="onFormInput" placeholder="09:00 - 12:00" maxlength="50" />
+        </view>
+      </view>
+      <view class="field">
+        <view class="field-label">所在地区 <text>*</text></view>
+        <picker mode="region" bindchange="onRegionChange">
+          <view class="field-input picker-value {{form.regionText ? '' : 'placeholder'}}">{{form.regionText || '选择省 / 市 / 区'}}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <view class="field-label">详细地点 <text>*</text></view>
+        <input class="field-input" value="{{form.address}}" data-field="address" bindinput="onFormInput" placeholder="街道、场馆或集合地点" maxlength="200" />
+      </view>
+      <view class="field">
+        <view class="field-label">联系电话</view>
+        <input class="field-input" value="{{form.phone}}" data-field="phone" bindinput="onFormInput" placeholder="选填，便于志愿者咨询" maxlength="30" />
+      </view>
+      <view class="field">
+        <view class="field-label">活动说明 <text>*</text></view>
+        <textarea class="field-textarea" value="{{form.desc}}" data-field="desc" bindinput="onFormInput" placeholder="介绍服务内容、集合要求与注意事项" maxlength="2000" />
+      </view>
+      <view class="field-row">
+        <view class="field field-half">
+          <view class="field-label">纬度</view>
+          <input class="field-input" type="digit" value="{{form.lat}}" data-field="lat" bindinput="onFormInput" placeholder="选填" />
+        </view>
+        <view class="field field-half">
+          <view class="field-label">经度</view>
+          <input class="field-input" type="digit" value="{{form.lng}}" data-field="lng" bindinput="onFormInput" placeholder="选填" />
+        </view>
+      </view>
+      <view class="switch-row">
+        <view>
+          <view class="switch-title">紧急招募</view>
+          <view class="switch-desc">上线后在活动列表中突出显示</view>
+        </view>
+        <switch checked="{{form.urgent}}" checkedColor="#C9762E" bindchange="onUrgentChange" />
+      </view>
+      <button class="btn-primary submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="publishActivity">
+        {{submitting ? '提交中...' : '提交活动审核'}}
+      </button>
+    </view>
+
+    <view wx:if="{{activeTab === 'review'}}">
+      <view class="section-note">仅待审核活动可执行上线，状态变更由云函数校验。</view>
+      <view class="empty glass" wx:if="{{!pendingActivities.length}}">
+        <view class="empty-text">暂无待审核活动</view>
+        <view class="empty-tip">先在「1 发布」中提交一个活动</view>
+      </view>
+      <view class="activity-card glass" wx:for="{{pendingActivities}}" wx:key="id">
+        <view class="activity-top">
+          <view class="activity-title">{{item.title}}</view>
+          <view class="status-tag pending">待审核</view>
+        </view>
+        <view class="activity-organizer">{{item.organizer}} · {{item.category}}</view>
+        <view class="activity-line">{{item.date}} {{item.time}}</view>
+        <view class="activity-line">{{item.city}} · {{item.location}}</view>
+        <view class="activity-line">计划招募 {{item.maxQuota}} 人</view>
+        <button
+          class="btn-primary card-btn"
+          data-id="{{item.id}}"
+          loading="{{approvingId === item.id}}"
+          disabled="{{approvingId}}"
+          bindtap="approveActivity"
+        >审核并上线</button>
+      </view>
+    </view>
+
+    <view wx:if="{{activeTab === 'export'}}">
+      <view class="section-note">选择已上线活动，生成 CSV 名单并发送到微信聊天。</view>
+      <view class="empty glass" wx:if="{{!onlineActivities.length}}">
+        <view class="empty-text">暂无已上线活动</view>
+        <view class="empty-tip">审核通过后即可在这里导出报名名单</view>
+      </view>
+      <view class="activity-card glass" wx:for="{{onlineActivities}}" wx:key="id">
+        <view class="activity-top">
+          <view class="activity-title">{{item.title}}</view>
+          <view class="status-tag online">已上线</view>
+        </view>
+        <view class="activity-organizer">{{item.organizer}}</view>
+        <view class="activity-line">{{item.date}} · {{item.city}}</view>
+        <view class="quota-line">
+          <text>已报名 {{item.enrolled}} / {{item.maxQuota}} 人</text>
+          <text>{{item.enrolled ? '可导出名单' : '暂无报名'}}</text>
+        </view>
+        <button
+          class="btn-ghost card-btn export-btn"
+          data-id="{{item.id}}"
+          loading="{{exportingId === item.id}}"
+          disabled="{{exportingId}}"
+          bindtap="exportRegistrations"
+        >{{exportingId === item.id ? '生成中...' : '导出报名名单'}}</button>
+      </view>
+    </view>
+  </block>
+</view>
+
+<view class="loading" wx:else>
+  <view class="loader"></view>
+  <view class="text-dim">加载管理数据...</view>
+</view>
