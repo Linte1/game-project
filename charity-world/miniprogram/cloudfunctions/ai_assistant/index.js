@@ -7,7 +7,7 @@ const cloud = require('wx-server-sdk');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
-const MAX_HISTORY = 6;
+const MAX_HISTORY = 6; // 最近 3 轮（一问一答算一轮）
 const LLM_TIMEOUT = 12000;
 const SUGGESTIONS = ['怎么报名活动', '签到码在哪里填', '证书怎么下载', '定位怎么用'];
 
@@ -143,15 +143,25 @@ function reply(answer, source) {
   return { code: 200, msg: 'OK', data: { answer, source, suggestions: SUGGESTIONS } };
 }
 
-exports.main = async (event = {}) => {
-  const messages = Array.isArray(event.messages) ? event.messages : [];
-  const history = messages
+// 只保留最近几轮（一问一答算一轮），并保证以用户提问开头，避免模型串题
+function trimHistory(messages) {
+  const list = messages
     .filter(item => item && item.content)
-    .slice(-MAX_HISTORY)
     .map(item => ({
       role: item.role === 'assistant' ? 'assistant' : 'user',
       content: String(item.content).slice(0, 500)
     }));
+
+  const trimmed = list.slice(-MAX_HISTORY);
+  while (trimmed.length && trimmed[0].role !== 'user') {
+    trimmed.shift();
+  }
+  return trimmed;
+}
+
+exports.main = async (event = {}) => {
+  const messages = Array.isArray(event.messages) ? event.messages : [];
+  const history = trimHistory(messages);
 
   const lastUser = history.filter(item => item.role === 'user').pop();
   const question = (lastUser && lastUser.content || '').trim();
