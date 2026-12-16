@@ -771,6 +771,9 @@ function createGlobe() {
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
 
+  // touch-action:none 之外再加一层保险，避免个别安卓浏览器抢占纵向手势
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+
   // ========== 主循环 ==========
   const clock = new THREE.Clock();
   let autoRotate = true;
@@ -1035,6 +1038,12 @@ function setupRegionPanel() {
   const card = document.querySelector('.globe-card');
   document.getElementById('gc-toggle')?.addEventListener('click', () => {
     if (card) card.classList.toggle('is-collapsed');
+  });
+
+  // 地球区不再承担翻页手势，改由底部提示条滚动到活动列表
+  document.getElementById('scroll-hint')?.addEventListener('click', () => {
+    const target = document.getElementById('activities-section');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   document.addEventListener('keydown', (e) => {

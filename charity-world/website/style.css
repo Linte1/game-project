@@ -57,8 +57,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 #globe {
   position: fixed; inset: 0; z-index: 0;
   width: 100%; height: 100%;
-  /* 允许纵向滑动翻页，横向拖动旋转地球 */
-  touch-action: pan-y;
+  /* 上下左右拖动都交给地球翻转，翻页改用底部提示条与导航 */
+  touch-action: none;
   cursor: grab;
 }
 #globe.dragging { cursor: grabbing; }
@@ -200,7 +200,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 #scroll-hint {
   display: none;
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-  z-index: 150; pointer-events: none;
+  z-index: 150; pointer-events: auto; cursor: pointer;
   padding: 8px 18px; border-radius: 20px;
   font-size: 12px; color: rgba(255, 255, 255, 0.6);
   background: rgba(10, 14, 26, 0.55);
@@ -208,6 +208,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   backdrop-filter: blur(10px);
   animation: hintFloat 2.2s ease-in-out infinite;
 }
+#scroll-hint:active { color: #fff; background: rgba(10, 14, 26, 0.78); }
 #scroll-hint span { color: var(--accent); }
 @keyframes hintFloat {
   0%, 100% { transform: translate(-50%, 0); opacity: 0.75; }
@@ -470,6 +471,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   #activities-section { padding: 64px 16px 40px; }
   .section-head { margin-bottom: 24px; }
   .section-head h2 { font-size: 20px; }
+
+  /* 横屏高度很矮，卡片限高并允许内部滚动，避免内容被裁 */
+  .globe-card { max-height: calc(100vh - 84px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  /* 地球区已接管纵向手势，横屏也必须保留翻页入口 */
+  #scroll-hint { display: block; bottom: 6px; padding: 5px 12px; font-size: 10px; }
+  .activities-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .filter-tabs { flex-wrap: wrap; }
 }
 
 /* ============== 响应式 ============== */
