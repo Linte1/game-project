@@ -6,7 +6,8 @@
     "pages/mine/mine",
     "pages/detail/detail",
     "pages/certificate/certificate",
-    "pages/verify/verify"
+    "pages/verify/verify",
+    "pages/assistant/assistant"
   ],
   "window": {
     "backgroundTextStyle": "dark",

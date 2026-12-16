@@ -1,5 +1,7 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "ai-entry": "/components/ai-entry/index"
+  },
   "enablePullDownRefresh": true,
   "backgroundColor": "#FAF7F2",
   "navigationBarTitleText": "公益活动"

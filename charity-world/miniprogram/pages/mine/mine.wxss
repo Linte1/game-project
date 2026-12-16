@@ -306,6 +306,20 @@
   margin-right: 24rpx;
   flex-shrink: 0;
 }
+
+/* AI 助手图标：无图片资源，用渐变方块 + AI 文字 */
+.ai-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10rpx;
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+  color: #ffffff;
+  background: linear-gradient(135deg, #c9762e, #e6ad6a);
+}
+
 .menu-main { flex: 1; min-width: 0; }
 .menu-label { font-size: 28rpx; line-height: 1.45; }
 .menu-desc { font-size: 21rpx; color: var(--ink-3); margin-top: 4rpx; line-height: 1.4; }

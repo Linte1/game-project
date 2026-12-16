@@ -89,4 +89,6 @@
       <view class="empty-tip text-mute">可切换其他筛选条件或下拉刷新</view>
     </block>
   </view>
+
+  <ai-entry />
 </view>

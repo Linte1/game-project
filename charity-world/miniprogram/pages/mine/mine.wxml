@@ -96,6 +96,14 @@
 
   <!-- 功能入口 -->
   <view class="menu-card glass">
+    <view class="menu-item" bindtap="goAssistant">
+      <view class="menu-icon ai-icon">AI</view>
+      <view class="menu-main">
+        <view class="menu-label">星心助手</view>
+        <view class="menu-desc">AI 引导，解答小程序使用问题</view>
+      </view>
+      <view class="menu-arrow">›</view>
+    </view>
     <view class="menu-item" bindtap="goTodo">
       <image class="menu-icon" src="/images/menu/list.png" mode="aspectFit" />
       <view class="menu-main">

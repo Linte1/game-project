@@ -540,6 +540,10 @@ Page({
     wx.switchTab({ url: '/pages/todo/todo' });
   },
 
+  goAssistant() {
+    wx.navigateTo({ url: '/pages/assistant/assistant' });
+  },
+
   goVerify() {
     wx.navigateTo({ url: '/pages/verify/verify' });
   },

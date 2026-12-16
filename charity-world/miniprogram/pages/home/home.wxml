@@ -253,4 +253,6 @@
   </view>
 
   <view class="all-btn" bindtap="goActivities">查看全部公益活动 ›</view>
+
+  <ai-entry />
 </view>

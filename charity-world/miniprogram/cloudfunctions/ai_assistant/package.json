@@ -1,0 +1,9 @@
+{
+  "name": "ai_assistant",
+  "version": "1.0.0",
+  "description": "星心助手 - 小程序功能引导问答",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
