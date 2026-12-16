@@ -1,51 +1,26 @@
-<view class="chat-page">
-  <scroll-view
-    class="chat"
-    scroll-y
-    scroll-into-view="{{scrollInto}}"
-    scroll-with-animation
-    enhanced
-    show-scrollbar="{{false}}"
-  >
-    <view class="chat-inner">
-      <view
-        class="row {{item.role === 'me' ? 'me' : ''}}"
-        wx:for="{{messages}}"
-        wx:key="id"
-        id="m{{index}}"
-      >
-        <view class="bot" wx:if="{{item.role === 'ai'}}">小Q</view>
-        <view class="bubble {{item.role === 'me' ? 'bubble-me' : 'bubble-ai'}}">{{item.text}}</view>
-      </view>
+<view class="help-page">
+  <view class="help-header">
+    <view class="help-title">帮助中心</view>
+    <view class="help-sub">常见问题解答，带你快速上手星心汇</view>
+  </view>
 
-      <view class="row" wx:if="{{sending}}">
-        <view class="bot">AI</view>
-        <view class="bubble bubble-ai typing">正在整理答案…</view>
+  <view class="faq-list">
+    <view
+      class="faq-item {{openIndex === index ? 'open' : ''}}"
+      wx:for="{{faq}}"
+      wx:key="q"
+      data-index="{{index}}"
+      bindtap="toggle"
+    >
+      <view class="faq-q">
+        <text class="faq-q-text">{{item.q}}</text>
+        <text class="faq-arrow">›</text>
       </view>
-
-      <view class="quick" wx:if="{{showQuick}}">
-        <view class="quick-title">可以问我</view>
-        <view
-          class="quick-item"
-          wx:for="{{quick}}"
-          wx:key="*this"
-          data-text="{{item}}"
-          bindtap="tapQuick"
-        >{{item}}</view>
-      </view>
+      <view class="faq-a" wx:if="{{openIndex === index}}">{{item.a}}</view>
     </view>
-  </scroll-view>
+  </view>
 
-  <view class="input-bar">
-    <input
-      class="chat-input"
-      value="{{input}}"
-      placeholder="问问报名、签到、证书…"
-      confirm-type="send"
-      bindinput="onInput"
-      bindconfirm="onSendTap"
-      confirm-hold
-    />
-    <view class="send-btn {{sending || !input ? 'off' : ''}}" bindtap="onSendTap">发送</view>
+  <view class="help-footer">
+    没有找到答案？可在活动详情页拨打组织者电话，或到「我的 → 我的报名与待办」自助查看。
   </view>
 </view>

@@ -1,91 +1,60 @@
 // pages/assistant/assistant.js
-// 星心助手：小程序内功能引导对话
-const app = getApp();
-
-const QUICK = ['怎么报名活动', '签到码在哪里填', '证书怎么下载', '定位怎么用'];
-const WELCOME = '你好，我是小Q，星心汇的公益小助手。\n报名、签到、证书、志愿时长、城市定位这些事都可以问我，也可以直接点下面的问题试试。';
+// 帮助中心：静态常见问题解答
+const FAQ = [
+  {
+    q: '怎么报名活动？',
+    a: '报名分三步：\n1. 在首页或「公益活动」页选中活动；\n2. 进入详情页点底部「立即报名」，首次会提示设置头像或昵称；\n3. 报名成功后到「待办」查看，活动当天可现场签到。'
+  },
+  {
+    q: '签到码在哪里填？',
+    a: '签到流程：活动当天到场后，打开「待办」找到这条报名记录，点「签到」，输入组织者提供的 6 位签到码即可。签到成功后志愿时长会自动累计。'
+  },
+  {
+    q: '证书怎么下载？',
+    a: '完成签到后可在「待办」里领取电子证书，支持保存到手机相册。证书带唯一编号，任何人可以在「我的 → 证书核验」输入编号查询真伪。'
+  },
+  {
+    q: '定位怎么用？',
+    a: '在「我的 → 更新 → 城市」旁点「定位」，允许位置权限后会自动填上你所在的城市，也可以手动选择。首页会默认展示「我的城市」的活动；本地暂时没有活动时，会提示并展示其他地区的活动。'
+  },
+  {
+    q: '怎么取消报名？',
+    a: '在「待办」找到对应报名记录，点「取消报名」即可，名额会立即释放给其他人。活动开始后一般不再支持自行取消，可联系组织者。'
+  },
+  {
+    q: '志愿时长怎么算？',
+    a: '志愿时长按签到活动的时长累计：见习志愿者 0 小时起，一星 10 小时、二星 30 小时、三星 60 小时、金牌 100 小时。「我的」页可以看到当前进度。'
+  },
+  {
+    q: '怎么修改头像和昵称？',
+    a: '点「我的 → 登录」设置头像和昵称即完成登录，记录与你的微信账号绑定。退出登录只会清除云端头像昵称，重新设置后历史报名记录会自动恢复。'
+  },
+  {
+    q: '官网在哪里？',
+    a: '「我的 → 星心汇官网」可以复制官网链接，在浏览器打开后能看到全国公益活动分布的地球地图，点光点可以查看各地区活动。'
+  },
+  {
+    q: '怎么搜索活动？',
+    a: '「公益活动」页顶部有搜索框，输入活动名称、地点或关键词即可筛选；首页也可以按日期、类型、城市快速浏览。'
+  },
+  {
+    q: '怎么导航到活动地点？',
+    a: '进入活动详情页，「地点」一行可以点开直接调用地图导航，右侧电话图标可以一键拨打组织者电话。'
+  },
+  {
+    q: '活动名额满了怎么办？',
+    a: '每个活动都有名额上限，剩余名额会显示在卡片和详情页。显示「已满」后无法继续报名，可以先看看其他活动或稍后再来。'
+  }
+];
 
 Page({
   data: {
-    messages: [{ id: 'm0', role: 'ai', text: WELCOME }],
-    quick: QUICK,
-    showQuick: true,
-    input: '',
-    sending: false,
-    scrollInto: 'm0'
+    faq: FAQ,
+    openIndex: -1
   },
 
-  onInput(e) {
-    this.setData({ input: e.detail.value || '' });
-  },
-
-  tapQuick(e) {
-    const text = e.currentTarget.dataset.text;
-    if (text) this.ask(text);
-  },
-
-  onSendTap() {
-    const text = (this.data.input || '').trim();
-    if (!text) return;
-    this.ask(text);
-  },
-
-  async ask(rawText) {
-    if (this.data.sending) return;
-    const text = String(rawText || '').trim();
-    if (!text) return;
-
-    const messages = this.data.messages.concat([{
-      id: `m${this.data.messages.length}`,
-      role: 'me',
-      text
-    }]);
-    this.setData({ messages, input: '', sending: true, showQuick: false }, () => this.scrollToBottom());
-
-    try {
-      if (!app.globalData.cloudAvailable || !wx.cloud) {
-        throw new Error('云开发能力不可用');
-      }
-
-      const payload = messages
-        .filter(item => item.id !== 'm0')
-        .slice(-6)
-        .map(item => ({
-          role: item.role === 'me' ? 'user' : 'assistant',
-          content: item.text
-        }));
-
-      const res = await wx.cloud.callFunction({
-        name: 'ai_assistant',
-        data: { messages: payload }
-      });
-      const result = res.result || {};
-      if (result.code !== 200) {
-        throw new Error(result.msg || '助手暂时不可用');
-      }
-
-      const answer = (result.data && result.data.answer) || '我没太理解，可以换个说法吗？';
-      this.appendAi(answer);
-    } catch (err) {
-      console.error('[Assistant] 请求失败:', err);
-      this.appendAi('助手连接失败了，请稍后再试。也可以先到「我的 → 我的报名与待办」自助查看。');
-    } finally {
-      this.setData({ sending: false }, () => this.scrollToBottom());
-    }
-  },
-
-  appendAi(text) {
-    const messages = this.data.messages.concat([{
-      id: `m${this.data.messages.length}`,
-      role: 'ai',
-      text
-    }]);
-    this.setData({ messages }, () => this.scrollToBottom());
-  },
-
-  scrollToBottom() {
-    const messages = this.data.messages || [];
-    if (!messages.length) return;
-    this.setData({ scrollInto: `m${messages.length - 1}` });
+  toggle(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    this.setData({ openIndex: this.data.openIndex === idx ? -1 : idx });
   }
 });

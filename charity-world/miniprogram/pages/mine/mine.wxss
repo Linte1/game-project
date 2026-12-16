@@ -343,13 +343,13 @@
   flex-shrink: 0;
 }
 
-/* AI 助手图标：无图片资源，用渐变方块 + AI 文字 */
-.ai-icon {
+/* 帮助中心图标：无图片资源，用渐变方块 + 文字 */
+.help-icon {
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 10rpx;
-  font-size: 16rpx;
+  font-size: 20rpx;
   font-weight: 700;
   letter-spacing: 0;
   color: #ffffff;

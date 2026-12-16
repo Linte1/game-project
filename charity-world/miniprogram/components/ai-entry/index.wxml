@@ -1,8 +1,0 @@
-<view
-  wx:if="{{ready}}"
-  class="ai-fab"
-  style="left: {{x}}px; top: {{y}}px;"
-  catchtouchstart="onTouchStart"
-  catchtouchmove="onTouchMove"
-  catchtouchend="onTouchEnd"
->小Q</view>

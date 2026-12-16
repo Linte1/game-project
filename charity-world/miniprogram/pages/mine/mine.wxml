@@ -105,10 +105,10 @@
       <view class="menu-arrow">›</view>
     </view>
     <view class="menu-item" bindtap="goAssistant">
-      <view class="menu-icon ai-icon">小Q</view>
+      <view class="menu-icon help-icon">问</view>
       <view class="menu-main">
-        <view class="menu-label">小Q 助手</view>
-        <view class="menu-desc">AI 引导，解答小程序使用问题</view>
+        <view class="menu-label">帮助中心</view>
+        <view class="menu-desc">常见问题解答，快速上手小程序</view>
       </view>
       <view class="menu-arrow">›</view>
     </view>
