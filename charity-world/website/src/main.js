@@ -688,7 +688,7 @@ function createGlobe() {
       const dx = e.clientX - prevMouse.x;
       const dy = e.clientY - prevMouse.y;
       targetRotY += dx * 0.005;
-      targetRotX += dy * 0.005;
+      targetRotX -= dy * 0.005;
       targetRotX = Math.max(-Math.PI/3, Math.min(Math.PI/3, targetRotX));
       prevMouse.x = e.clientX;
       prevMouse.y = e.clientY;
