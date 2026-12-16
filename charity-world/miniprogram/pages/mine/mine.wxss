@@ -313,9 +313,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 10rpx;
-  font-size: 18rpx;
+  font-size: 16rpx;
   font-weight: 700;
-  letter-spacing: 0.5rpx;
+  letter-spacing: 0;
   color: #ffffff;
   background: linear-gradient(135deg, #c9762e, #e6ad6a);
 }

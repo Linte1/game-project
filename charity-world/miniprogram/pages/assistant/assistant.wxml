@@ -14,7 +14,7 @@
         wx:key="id"
         id="m{{index}}"
       >
-        <view class="bot" wx:if="{{item.role === 'ai'}}">AI</view>
+        <view class="bot" wx:if="{{item.role === 'ai'}}">小Q</view>
         <view class="bubble {{item.role === 'me' ? 'bubble-me' : 'bubble-ai'}}">{{item.text}}</view>
       </view>
 
