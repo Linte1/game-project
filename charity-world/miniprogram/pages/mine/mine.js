@@ -11,6 +11,17 @@ function normalizeStats(stats) {
   };
 }
 
+// 头像只认云存储或 https 地址：旧存档里的 http://tmp/... 临时路径在真机必然加载失败
+function normalizeAvatar(url) {
+  const value = String(url || '').trim();
+  return /^(cloud:\/\/|https:\/\/)/i.test(value) ? value : '';
+}
+
+function normalizeUserInfo(info) {
+  if (!info) return null;
+  return { ...info, avatarUrl: normalizeAvatar(info.avatarUrl) };
+}
+
 const LEVELS = [
   { name: '见习志愿者', min: 0 },
   { name: '一星志愿者', min: 10 },
@@ -144,7 +155,7 @@ Page({
       }
 
       const payload = result.data || {};
-      const userInfo = payload.userInfo || null;
+      const userInfo = normalizeUserInfo(payload.userInfo);
       app.globalData.userInfo = userInfo;
       const registrations = Array.isArray(payload.registrations) ? payload.registrations : [];
 
@@ -383,7 +394,7 @@ Page({
         throw new Error(result.msg || '资料保存失败');
       }
 
-      const saved = result.data || { nickName, avatarUrl, city };
+      const saved = normalizeUserInfo(result.data || { nickName, avatarUrl, city });
       app.globalData.userInfo = saved;
       this.setData({
         userInfo: saved,
