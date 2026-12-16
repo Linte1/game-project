@@ -10,6 +10,7 @@
 .avatar {
   width: 104rpx;
   height: 104rpx;
+  box-sizing: border-box;
   border-radius: 50%;
   background: var(--surface-2);
   border: 1rpx solid var(--line-strong);
@@ -25,12 +26,20 @@
   letter-spacing: 1rpx;
 }
 
+/* 头像按钮：热区严格等于圆形，避免点圆右侧也触发选头像 */
 .avatar-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104rpx;
+  height: 104rpx;
   padding: 0;
   margin: 0;
+  border-radius: 50%;
   background: transparent;
   line-height: 1;
-  width: auto;
+  overflow: hidden;
 }
 .avatar-btn::after { border: none; }
 
@@ -66,7 +75,7 @@
   border: 1rpx solid var(--brand-line);
 }
 
-/* 用户信息第二行：整行铺开，长文案不换行 */
+/* 用户信息第二行：说明文字占剩余宽度，登录按钮固定宽度贴右 */
 .user-meta {
   display: flex;
   align-items: center;
@@ -86,6 +95,8 @@
 }
 
 .meta-text {
+  flex: 1;
+  min-width: 0;
   font-size: 22rpx;
   color: var(--ink-3);
   white-space: nowrap;
@@ -142,20 +153,23 @@
   color: var(--ink-3);
 }
 
-/* button 默认是块级元素且宽度撑满，必须显式收窄，否则会挤掉左侧昵称 */
+/* button 默认为块级元素，必须写死尺寸，否则会撑满整行并挤压左侧文字 */
 .profile-btn {
   flex: none;
-  width: auto;
-  max-width: 40%;
-  box-sizing: border-box;
-  padding: 10rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 128rpx;
+  height: 56rpx;
+  padding: 0;
   margin: 0;
+  box-sizing: border-box;
   font-size: 24rpx;
+  line-height: 1;
   background: transparent;
   border: 1rpx solid var(--brand-line);
   color: var(--brand);
   border-radius: 8rpx;
-  line-height: 1.5;
   white-space: nowrap;
 }
 .profile-btn::after { border: none; }
@@ -269,19 +283,20 @@
   white-space: nowrap;
 }
 
+/* 高度与行高一致，避免 border-box 下内容区被 padding 挤掉导致文字和光标错位 */
 .nickname-input {
   flex: 1;
   min-width: 0;
-  width: auto;
   max-width: 340rpx;
+  height: 68rpx;
+  line-height: 68rpx;
+  padding: 0 16rpx;
+  box-sizing: border-box;
   font-size: 28rpx;
   color: var(--ink-1);
   background: var(--surface-2);
   border: 1rpx solid var(--line);
   border-radius: 12rpx;
-  padding: 12rpx 16rpx;
-  min-height: 44rpx;
-  box-sizing: border-box;
 }
 
 .modal-actions { display: flex; gap: 20rpx; }

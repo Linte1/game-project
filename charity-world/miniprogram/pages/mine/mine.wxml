@@ -10,13 +10,13 @@
           <view class="level-chip">{{levelName}}</view>
         </view>
       </view>
-      <button class="profile-btn" bindtap="openProfileModal">{{userInfo ? '更新' : '登录'}}</button>
     </view>
-    <!-- 长文案单独占整行，避免在窄区域里逐字换行 -->
+    <!-- 第二行：左侧资料说明，右侧登录按钮，昵称独占整行不再被挤压 -->
     <view class="user-meta">
       <text class="meta-city" wx:if="{{userInfo && userInfo.city}}">{{userInfo.city}}</text>
       <text class="meta-text" wx:if="{{userInfo}}">已参与 {{stats.checkedInCount}} 次志愿活动</text>
       <text class="meta-text" wx:else>设置资料后同步公益记录</text>
+      <button class="profile-btn" bindtap="openProfileModal">{{userInfo ? '更新' : '登录'}}</button>
     </view>
     <view class="user-quote">每一次行动，都让世界多了一点温柔</view>
   </view>
